@@ -1,0 +1,68 @@
+version: '3.8'
+
+services:
+  # Backend FastAPI
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: smartbending-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - BACKEND_HOST=0.0.0.0
+      - BACKEND_PORT=8000
+    env_file:
+      - .env
+    volumes:
+      - ./backend:/app/backend
+      - ./logs:/app/logs
+      - ./models:/app/models
+    networks:
+      - smartbending-network
+    restart: unless-stopped
+    depends_on:
+      - sqlserver
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Frontend React (Nginx)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: smartbending-frontend
+    ports:
+      - "3000:80"
+    networks:
+      - smartbending-network
+    restart: unless-stopped
+    depends_on:
+      - backend
+
+  # SQL Server (Opcional - para desarrollo)
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2019-latest
+    container_name: smartbending-sqlserver
+    environment:
+      - ACCEPT_EULA=Y
+      - SA_PASSWORD=YourStrong!Passw0rd
+      - MSSQL_PID=Express
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver-data:/var/opt/mssql
+    networks:
+      - smartbending-network
+    restart: unless-stopped
+
+networks:
+  smartbending-network:
+    driver: bridge
+
+volumes:
+  sqlserver-data:

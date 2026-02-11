@@ -1,0 +1,50 @@
+# General
+.DS_Store
+Thumbs.db
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+develop-eggs/
+eggs/
+.eggs/
+lib64/
+*.egg-info/
+.installed.cfg
+*.egg
+.pytest_cache/
+.coverage
+.venv
+venv/
+ENV/
+
+# Node.js / Frontend
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.local
+
+# Environment Variables & Secrets (CRITICAL)
+.env
+.env.*
+!.env.example
+backend/config/*.env
+!backend/config/.gitkeep
+
+# Editor directories and files
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Project Specific
+backend/logs/
+frontend/dist/
+models/*.onnx
+!models/.gitkeep

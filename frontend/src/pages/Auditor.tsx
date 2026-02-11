@@ -1,0 +1,1325 @@
+import { useState } from 'react'
+import { ClipboardCheck, AlertTriangle, CheckCircle, XCircle, Flame, Calendar, Clock, Loader2, Download } from 'lucide-react'
+import { motion } from 'framer-motion'
+import { format, addHours } from 'date-fns'
+import * as XLSX from 'xlsx'
+import Plot from 'react-plotly.js'
+import api from '../lib/api'
+
+// Types
+interface DashboardStats {
+    totalViolations: number
+    activeAlerts: number
+    compliantProcesses: number
+    pendingReviews: number
+}
+
+interface AuditResult {
+    success: boolean
+    horno: string
+    start_time: string
+    end_time: string
+    tipo_cabinas: string
+    tiempo_total_curvado_min: number
+    tiempo_total_curvado_h: string
+    total_señales: number
+    grafico_base64?: string
+    series?: any[]
+    axhlines?: any[]
+    resultados_señales?: Record<string, SignalResult>
+    grafico_alertas_base64?: string
+    alertas_series?: any[]
+    total_alertas_agrupadas?: number
+    total_alertas_puntos?: number
+}
+
+interface SignalResult {
+    ciclos_detectados: number
+    duracion_promedio: number
+    gradiente_promedio: number
+    max_temperatura: number
+    min_temperatura: number
+    tendencia_pendiente: number
+    tendencia_r2: number
+    duraciones: number[]
+    gradientes: number[]
+}
+
+interface DowntimeResult {
+    success: boolean
+    horno: string
+    start_time: string
+    global_inactive_minutes: number
+    signals_analysis: Record<string, {
+        total_min: number
+        episodios: Array<{
+            start: string
+            end: string
+            duration_min: number
+            temp_avg: number
+        }>
+    }>
+    grafico_series: any[]
+    error?: string
+}
+
+interface StalledPiece {
+    Orden: string
+    tipoPieza: string
+    Vehiculo: string
+    Nivel: string
+    KeyModel?: string
+    Horas: number
+    ColorTOC: string
+}
+
+interface StalledPiecesStats {
+    total: number
+    critical: number
+    avg_hours: number
+}
+
+interface StalledPiecesResult {
+    success: boolean
+    furnaces: StalledPiece[]
+    empalme: StalledPiece[]
+    stats: {
+        furnaces: StalledPiecesStats
+        empalme: StalledPiecesStats
+    }
+}
+
+interface GradientRow {
+    señal: string
+    tiempo_inicio: string
+    tiempo_fin: string
+    temp_inicial: number
+    temp_final: number
+    delta_temp: number
+    gradiente_C_min: number
+}
+
+interface AlertRow {
+    tipo: string
+    tiempo: string
+    temp_ejecutada: number
+    temp_limite: string
+    limite_numerico: number
+    delta: number
+    severidad: string
+}
+
+interface ResultadoSeñalEnfriamiento {
+    gradientes_5min: any[]
+    temp_10min: any[]
+    gradiente_promedio: number | null
+    gradiente_max: number | null
+    num_gradientes: number
+    es_señal_critica: boolean
+}
+
+interface CoolingResult {
+    success: boolean
+    horno: string
+    resultados: Record<string, ResultadoSeñalEnfriamiento>
+    grafico_base64?: string
+    series: any[]
+    ciclo_series: any[]
+    alertas_curvado: AlertRow[]
+    alertas_enf1: AlertRow[]
+    gradientes_tabla: GradientRow[]
+    resumen: {
+        total_alertas_curvado: number
+        total_alertas_enf1: number
+        total_alertas: number
+        total_gradientes: number
+    }
+    error?: string
+}
+
+const FURNACES = [
+    { id: '01-HCV001', name: 'Horno de Curvado 1' },
+    { id: '01-HCV002', name: 'Horno de Curvado 2' },
+    { id: '01-HCV10', name: 'Horno de Curvado 10' },
+    { id: '01-HCS01', name: 'Horno de Secado S1' },
+    { id: '01-HCS02', name: 'Horno de Secado S2' },
+    { id: '01-HCS03', name: 'Horno de Secado S3' }
+]
+
+type AuditType = 'recipes' | 'cooling' | 'downtime' | 'stalled_pieces'
+
+export default function Auditor() {
+    const [auditType, setAuditType] = useState<AuditType>('recipes')
+    const [selectedFurnace, setSelectedFurnace] = useState('')
+    const [startTime, setStartTime] = useState(format(new Date(), 'yyyy-MM-dd\'T\'HH:mm'))
+    const [hoursDuration, setHoursDuration] = useState(24)
+    const [tipoCabinas, setTipoCabinas] = useState<'Precalentamientos' | 'Enfriamientos'>('Precalentamientos')
+    const [loading, setLoading] = useState(false)
+    const [auditResult, setAuditResult] = useState<AuditResult | null>(null)
+    const [downtimeResult, setDowntimeResult] = useState<DowntimeResult | null>(null)
+    const [coolingResult, setCoolingResult] = useState<CoolingResult | null>(null)
+    const [stalledPiecesResult, setStalledPiecesResult] = useState<StalledPiecesResult | null>(null)
+    const [expandedSignals, setExpandedSignals] = useState<Record<string, boolean>>({})
+
+    // Estadísticas del día actual
+    const [dashboardStats] = useState<DashboardStats>({
+        totalViolations: 5,
+        activeAlerts: 3,
+        compliantProcesses: 12,
+        pendingReviews: 2
+    })
+
+    const handleAnalyze = async () => {
+        // Para piezas quietas, no necesitamos seleccionar horno
+        if (auditType !== 'stalled_pieces' && !selectedFurnace) {
+            alert('Por favor selecciona un horno')
+            return
+        }
+
+        setLoading(true)
+        setAuditResult(null)
+        setDowntimeResult(null)
+        setCoolingResult(null)
+        setStalledPiecesResult(null)
+
+        try {
+            if (auditType === 'stalled_pieces') {
+                // Llamada a la API de piezas quietas
+                const response = await api.get('/stalled-pieces/analyze')
+                setStalledPiecesResult(response.data)
+            } else {
+                const formattedStartTime = startTime.replace('T', ' ') + ':00'
+                const payload = {
+                    horno: selectedFurnace,
+                    start_time: formattedStartTime,
+                    hours_duration: hoursDuration,
+                    tipo_cabinas: tipoCabinas
+                }
+
+                if (auditType === 'recipes') {
+                    const response = await api.post('/furnace/analyze-recipe-audit', payload)
+                    setAuditResult(response.data)
+                } else if (auditType === 'cooling') {
+                    // Cooling usa lógica retrospectiva: Fecha Input = Fecha Final
+                    const endDt = new Date(formattedStartTime)
+                    const startDt = addHours(endDt, -hoursDuration)
+                    const formattedRealStartTime = format(startDt, 'yyyy-MM-dd HH:mm:ss')
+
+                    const response = await api.post('/furnace/analyze-cooling', {
+                        horno: selectedFurnace,
+                        start_time: formattedRealStartTime,
+                        end_time: formattedStartTime
+                    })
+                    setCoolingResult(response.data)
+                } else if (auditType === 'downtime') {
+                    const response = await api.post('/furnace/analyze-downtime', payload)
+                    setDowntimeResult(response.data)
+                }
+            }
+
+        } catch (error: any) {
+            console.error('Error en análisis:', error)
+            alert('Error al procesar auditoría: ' + (error.response?.data?.detail || error.message))
+        } finally {
+            setLoading(false)
+        }
+    }
+
+    const toggleSignal = (signal: string) => {
+        setExpandedSignals(prev => ({
+            ...prev,
+            [signal]: !prev[signal]
+        }))
+    }
+
+
+
+    const exportToExcel = (data: any[], fileName: string) => {
+        const worksheet = XLSX.utils.json_to_sheet(data)
+        const workbook = XLSX.utils.book_new()
+        XLSX.utils.book_append_sheet(workbook, worksheet, "Datos")
+        XLSX.writeFile(workbook, `${fileName}_${format(new Date(), 'yyyyMMdd_HHmm')}.xlsx`)
+    }
+
+    return (
+        <div className="space-y-6">
+            {/* Page Header */}
+            <div className="flex items-center justify-between">
+                <div>
+                    <h1 className="text-3xl font-bold gradient-text">Auditor de Recetas</h1>
+                    <p className="text-[hsl(var(--color-text-secondary))] mt-1">
+                        Sistema de auditoría y control de calidad de procesos térmicos
+                    </p>
+                </div>
+                <div className="flex items-center gap-2 px-4 py-2 rounded-lg bg-purple-500/10 border border-purple-500/20">
+                    <ClipboardCheck className="w-5 h-5 text-purple-400" />
+                    <span className="text-sm font-medium text-purple-400">Auditoría de Recetas</span>
+                </div>
+            </div>
+
+            {/* Dashboard de Incumplimientos y Alertas Activas */}
+            <div className="card p-6">
+                <div className="flex items-center justify-between mb-6">
+                    <h2 className="text-xl font-semibold">Dashboard del Día - {format(new Date(), 'dd/MM/yyyy')}</h2>
+                    <div className="text-sm text-[hsl(var(--color-text-muted))]">
+                        Última actualización: {format(new Date(), 'HH:mm:ss')}
+                    </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    {/* Incumplimientos Totales */}
+                    <motion.div
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="bg-red-500/10 border border-red-500/20 rounded-lg p-4"
+                    >
+                        <div className="flex items-center gap-3">
+                            <div className="w-12 h-12 rounded-full bg-red-500/20 flex items-center justify-center">
+                                <XCircle className="w-6 h-6 text-red-400" />
+                            </div>
+                            <div>
+                                <p className="text-sm text-[hsl(var(--color-text-muted))]">Incumplimientos</p>
+                                <p className="text-2xl font-bold text-red-400">{dashboardStats.totalViolations}</p>
+                                <p className="text-xs text-red-300">Detectados hoy</p>
+                            </div>
+                        </div>
+                    </motion.div>
+
+                    {/* Alertas Activas */}
+                    <motion.div
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: 0.1 }}
+                        className="bg-orange-500/10 border border-orange-500/20 rounded-lg p-4"
+                    >
+                        <div className="flex items-center gap-3">
+                            <div className="w-12 h-12 rounded-full bg-orange-500/20 flex items-center justify-center">
+                                <AlertTriangle className="w-6 h-6 text-orange-400" />
+                            </div>
+                            <div>
+                                <p className="text-sm text-[hsl(var(--color-text-muted))]">Alertas Activas</p>
+                                <p className="text-2xl font-bold text-orange-400">{dashboardStats.activeAlerts}</p>
+                                <p className="text-xs text-orange-300">Requieren atención</p>
+                            </div>
+                        </div>
+                    </motion.div>
+
+                    {/* Procesos Conformes */}
+                    <motion.div
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: 0.2 }}
+                        className="bg-green-500/10 border border-green-500/20 rounded-lg p-4"
+                    >
+                        <div className="flex items-center gap-3">
+                            <div className="w-12 h-12 rounded-full bg-green-500/20 flex items-center justify-center">
+                                <CheckCircle className="w-6 h-6 text-green-400" />
+                            </div>
+                            <div>
+                                <p className="text-sm text-[hsl(var(--color-text-muted))]">Procesos Conformes</p>
+                                <p className="text-2xl font-bold text-green-400">{dashboardStats.compliantProcesses}</p>
+                                <p className="text-xs text-green-300">Sin incidencias</p>
+                            </div>
+                        </div>
+                    </motion.div>
+
+                    {/* Revisiones Pendientes */}
+                    <motion.div
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: 0.3 }}
+                        className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-4"
+                    >
+                        <div className="flex items-center gap-3">
+                            <div className="w-12 h-12 rounded-full bg-blue-500/20 flex items-center justify-center">
+                                <ClipboardCheck className="w-6 h-6 text-blue-400" />
+                            </div>
+                            <div>
+                                <p className="text-sm text-[hsl(var(--color-text-muted))]">Revisiones Pendientes</p>
+                                <p className="text-2xl font-bold text-blue-400">{dashboardStats.pendingReviews}</p>
+                                <p className="text-xs text-blue-300">Por revisar</p>
+                            </div>
+                        </div>
+                    </motion.div>
+                </div>
+            </div>
+
+            {/* Selector de Tipo de Auditoría */}
+            <div className="flex gap-4 border-b border-[hsl(var(--color-border))] mb-6">
+                <button
+                    onClick={() => setAuditType('recipes')}
+                    className={`pb-3 px-1 border-b-2 transition-all ${auditType === 'recipes'
+                        ? 'border-[hsl(var(--color-primary))] text-[hsl(var(--color-primary))] font-medium'
+                        : 'border-transparent text-[hsl(var(--color-text-muted))] hover:text-[hsl(var(--color-text))]'
+                        }`}
+                >
+                    Auditoría de Recetas
+                </button>
+                <button
+                    onClick={() => setAuditType('cooling')}
+                    className={`pb-3 px-1 border-b-2 transition-all ${auditType === 'cooling'
+                        ? 'border-[hsl(var(--color-primary))] text-[hsl(var(--color-primary))] font-medium'
+                        : 'border-transparent text-[hsl(var(--color-text-muted))] hover:text-[hsl(var(--color-text))]'
+                        }`}
+                >
+                    Enfriamiento
+                </button>
+                <button
+                    onClick={() => setAuditType('downtime')}
+                    className={`pb-3 px-1 border-b-2 transition-all ${auditType === 'downtime'
+                        ? 'border-[hsl(var(--color-primary))] text-[hsl(var(--color-primary))] font-medium'
+                        : 'border-transparent text-[hsl(var(--color-text-muted))] hover:text-[hsl(var(--color-text))]'
+                        }`}
+                >
+                    Tiempos Muertos
+                </button>
+                <button
+                    onClick={() => setAuditType('stalled_pieces')}
+                    className={`pb-3 px-1 border-b-2 transition-all ${auditType === 'stalled_pieces'
+                        ? 'border-[hsl(var(--color-primary))] text-[hsl(var(--color-primary))] font-medium'
+                        : 'border-transparent text-[hsl(var(--color-text-muted))] hover:text-[hsl(var(--color-text))]'
+                        }`}
+                >
+                    Piezas Quietas
+                </button>
+            </div>
+
+            {/* Contenido según Tipo de Auditoría */}
+            {(auditType === 'recipes' || auditType === 'downtime' || auditType === 'cooling') && (
+                <>
+                    {/* Formulario de Parámetros de Auditoría */}
+                    <div className="card p-6">
+                        <h2 className="text-xl font-semibold mb-6">Parámetros de Auditoría</h2>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                            {/* Horno */}
+                            <div>
+                                <label className="block text-sm font-medium mb-2">
+                                    <Flame className="w-4 h-4 inline mr-2" />
+                                    Horno
+                                </label>
+                                <select
+                                    value={selectedFurnace}
+                                    onChange={(e) => setSelectedFurnace(e.target.value)}
+                                    className="w-full px-4 py-2 rounded-lg border border-[hsl(var(--color-border))] bg-[hsl(var(--color-bg-secondary))] focus:outline-none focus:ring-2 focus:ring-[hsl(var(--color-primary))]"
+                                >
+                                    <option value="">Seleccionar horno...</option>
+                                    {FURNACES.map(f => (
+                                        <option key={f.id} value={f.id}>{f.name}</option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            {/* Fecha/Hora */}
+                            <div>
+                                <label className="block text-sm font-medium mb-2">
+                                    <Calendar className="w-4 h-4 inline mr-2" />
+                                    {auditType === 'cooling' ? 'Fecha y Hora Final (Referencia)' : 'Fecha y Hora de Inicio'}
+                                </label>
+                                <input
+                                    type="datetime-local"
+                                    value={startTime}
+                                    onChange={(e) => setStartTime(e.target.value)}
+                                    className="w-full px-4 py-2 rounded-lg border border-[hsl(var(--color-border))] bg-[hsl(var(--color-bg-secondary))] focus:outline-none focus:ring-2 focus:ring-[hsl(var(--color-primary))]"
+                                />
+                            </div>
+
+                            {/* Duración / Horas Atrás */}
+                            <div>
+                                <label className="block text-sm font-medium mb-2">
+                                    <Clock className="w-4 h-4 inline mr-2" />
+                                    {auditType === 'cooling' ? 'Horas Hacia Atrás' : 'Duración (Horas)'}
+                                </label>
+                                <input
+                                    type="number"
+                                    min="1"
+                                    max="72"
+                                    value={hoursDuration}
+                                    onChange={(e) => setHoursDuration(parseInt(e.target.value))}
+                                    className="w-full px-4 py-2 rounded-lg border border-[hsl(var(--color-border))] bg-[hsl(var(--color-bg-secondary))] focus:outline-none focus:ring-2 focus:ring-[hsl(var(--color-primary))]"
+                                />
+                            </div>
+
+                            {/* Tipo de Cabinas (Oculto para Cooling) */}
+                            {auditType !== 'cooling' && (
+                                <div>
+                                    <label className="block text-sm font-medium mb-2">
+                                        Tipo de Cabinas
+                                    </label>
+                                    <div className="flex gap-2">
+                                        <button
+                                            onClick={() => setTipoCabinas('Precalentamientos')}
+                                            className={`flex-1 px-4 py-2 rounded-lg border-2 transition-all ${tipoCabinas === 'Precalentamientos'
+                                                ? 'border-[hsl(var(--color-primary))] bg-[hsl(var(--color-primary))]/10 text-[hsl(var(--color-primary))]'
+                                                : 'border-[hsl(var(--color-border))] hover:border-[hsl(var(--color-border-hover))]'
+                                                }`}
+                                        >
+                                            PC
+                                        </button>
+                                        <button
+                                            onClick={() => setTipoCabinas('Enfriamientos')}
+                                            className={`flex-1 px-4 py-2 rounded-lg border-2 transition-all ${tipoCabinas === 'Enfriamientos'
+                                                ? 'border-[hsl(var(--color-primary))] bg-[hsl(var(--color-primary))]/10 text-[hsl(var(--color-primary))]'
+                                                : 'border-[hsl(var(--color-border))] hover:border-[hsl(var(--color-border-hover))]'
+                                                }`}
+                                        >
+                                            ENF
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="mt-6 flex justify-end">
+                            <button
+                                onClick={handleAnalyze}
+                                disabled={loading || !selectedFurnace}
+                                className="btn btn-primary flex items-center gap-2"
+                            >
+                                {loading ? (
+                                    <>
+                                        <Loader2 className="w-4 h-4 animate-spin" />
+                                        Analizando...
+                                    </>
+                                ) : (
+                                    <>
+                                        <ClipboardCheck className="w-4 h-4" />
+                                        Ejecutar Auditoría
+                                    </>
+                                )}
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Resultados */}
+                    {auditResult && (
+                        <motion.div
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            className="space-y-6"
+                        >
+                            {/* Resumen */}
+                            <div className="card p-6">
+                                <h2 className="text-xl font-semibold mb-4">Resumen de Auditoría</h2>
+                                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                                    <div className="bg-[hsl(var(--color-bg-tertiary))] rounded-lg p-4">
+                                        <p className="text-sm text-[hsl(var(--color-text-muted))] mb-1">Tipo</p>
+                                        <p className="font-semibold">{auditResult.tipo_cabinas}</p>
+                                    </div>
+                                    <div className="bg-[hsl(var(--color-bg-tertiary))] rounded-lg p-4">
+                                        <p className="text-sm text-[hsl(var(--color-text-muted))] mb-1">Señales Analizadas</p>
+                                        <p className="font-semibold">{auditResult.total_señales}</p>
+                                    </div>
+                                    <div className="bg-[hsl(var(--color-bg-tertiary))] rounded-lg p-4">
+                                        <p className="text-sm text-[hsl(var(--color-text-muted))] mb-1">Tiempo Total</p>
+                                        <p className="font-semibold">{auditResult.tiempo_total_curvado_h}</p>
+                                    </div>
+                                    <div className="bg-[hsl(var(--color-bg-tertiary))] rounded-lg p-4">
+                                        <p className="text-sm text-[hsl(var(--color-text-muted))] mb-1">Periodo</p>
+                                        <p className="font-semibold text-xs">{auditResult.start_time} - {auditResult.end_time.split(' ')[1]}</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Contador de Alertas */}
+                            <div className="card p-6">
+                                <h2 className="text-xl font-semibold mb-4">Resumen de Alertas</h2>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-6">
+                                        <div className="flex items-center gap-3">
+                                            <div className="w-12 h-12 rounded-full bg-red-500/20 flex items-center justify-center">
+                                                <AlertTriangle className="w-6 h-6 text-red-400" />
+                                            </div>
+                                            <div>
+                                                <p className="text-sm text-[hsl(var(--color-text-muted))] mb-1">Alertas Agrupadas (1h)</p>
+                                                <p className="text-3xl font-bold text-red-400">{auditResult.total_alertas_agrupadas || 0}</p>
+                                                <p className="text-xs text-red-300">Ventanas de 1 hora con incumplimientos</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div className="bg-orange-500/10 border border-orange-500/20 rounded-lg p-6">
+                                        <div className="flex items-center gap-3">
+                                            <div className="w-12 h-12 rounded-full bg-orange-500/20 flex items-center justify-center">
+                                                <XCircle className="w-6 h-6 text-orange-400" />
+                                            </div>
+                                            <div>
+                                                <p className="text-sm text-[hsl(var(--color-text-muted))] mb-1">Total Puntos de Alerta</p>
+                                                <p className="text-3xl font-bold text-orange-400">{auditResult.total_alertas_puntos || 0}</p>
+                                                <p className="text-xs text-orange-300">Puntos fuera de límites</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Gráfico de Alertas */}
+                            {auditResult.alertas_series && auditResult.alertas_series.length > 0 && (
+                                <div className="card p-6">
+                                    <h2 className="text-xl font-semibold mb-4 text-red-600">Gráfico de Alertas (Incumplimientos)</h2>
+                                    <div className="bg-white rounded-lg p-4">
+                                        <Plot
+                                            data={[
+                                                ...auditResult.alertas_series as Plotly.Data[],
+                                                ...(auditResult.axhlines || []).filter(line => line.label).map(line => ({
+                                                    type: 'scatter' as const,
+                                                    mode: 'lines' as const,
+                                                    x: auditResult.alertas_series?.[0]?.x || [],
+                                                    y: Array(auditResult.alertas_series?.[0]?.x?.length || 0).fill(line.y),
+                                                    name: line.label,
+                                                    line: {
+                                                        color: line.color,
+                                                        dash: 'dash' as const,
+                                                        width: 1.5
+                                                    },
+                                                    showlegend: true
+                                                }))
+                                            ]}
+                                            layout={{
+                                                title: { text: `Alertas - ${auditResult.horno} - ${auditResult.tipo_cabinas}`, font: { color: 'red' } },
+                                                xaxis: { title: { text: 'Tiempo' } },
+                                                yaxis: { title: { text: 'Temperatura (°C)' }, range: [0, 700] },
+                                                hovermode: 'closest',
+                                                showlegend: true,
+                                                legend: { orientation: 'h', y: -0.2 },
+                                                margin: { t: 50, b: 100, l: 60, r: 40 }
+                                            }}
+                                            config={{ responsive: true, displayModeBar: true }}
+                                            className="w-full"
+                                            style={{ width: '100%', height: '600px' }}
+                                        />
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Gráfico Interactivo */}
+                            {auditResult.series && auditResult.series.length > 0 && (
+                                <div className="card p-6">
+                                    <h2 className="text-xl font-semibold mb-4">Análisis Temporal</h2>
+                                    <div className="bg-white rounded-lg p-4">
+                                        <Plot
+                                            data={[
+                                                ...auditResult.series as Plotly.Data[],
+                                                ...(auditResult.axhlines || []).filter(line => line.label).map(line => ({
+                                                    type: 'scatter' as const,
+                                                    mode: 'lines' as const,
+                                                    x: auditResult.series?.[0]?.x || [],
+                                                    y: Array(auditResult.series?.[0]?.x?.length || 0).fill(line.y),
+                                                    name: line.label,
+                                                    line: {
+                                                        color: line.color,
+                                                        dash: 'dash' as const,
+                                                        width: 1.5
+                                                    },
+                                                    showlegend: true
+                                                }))
+                                            ]}
+                                            layout={{
+                                                title: { text: `Auditoría de Recetas - ${auditResult.horno} - ${auditResult.tipo_cabinas}` },
+                                                xaxis: { title: { text: 'Tiempo' } },
+                                                yaxis: { title: { text: 'Temperatura (°C)' }, range: [0, 700] },
+                                                hovermode: 'closest',
+                                                showlegend: true,
+                                                legend: { orientation: 'h', y: -0.2 },
+                                                margin: { t: 50, b: 100, l: 60, r: 40 }
+                                            }}
+                                            config={{ responsive: true, displayModeBar: true }}
+                                            className="w-full"
+                                            style={{ width: '100%', height: '600px' }}
+                                        />
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Tabla de Resultados por Señal */}
+                            {auditResult.resultados_señales && (
+                                <div className="card p-6">
+                                    <h2 className="text-xl font-semibold mb-4">Resultados por Señal</h2>
+                                    <div className="overflow-x-auto">
+                                        <table className="w-full text-sm">
+                                            <thead>
+                                                <tr className="border-b border-[hsl(var(--color-border))]">
+                                                    <th className="text-left p-3">Señal</th>
+                                                    <th className="text-right p-3">Ciclos</th>
+                                                    <th className="text-right p-3">Duración Prom (min)</th>
+                                                    <th className="text-right p-3">Gradiente Prom (°C/min)</th>
+                                                    <th className="text-right p-3">Temp Max (°C)</th>
+                                                    <th className="text-right p-3">Temp Min (°C)</th>
+                                                    <th className="text-right p-3">Tendencia</th>
+                                                    <th className="text-right p-3">R²</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {Object.entries(auditResult.resultados_señales).map(([señal, datos]) => (
+                                                    <tr key={señal} className="border-b border-[hsl(var(--color-border))]/50 hover:bg-[hsl(var(--color-bg-tertiary))]">
+                                                        <td className="p-3 font-medium">{señal}</td>
+                                                        <td className="p-3 text-right">{datos.ciclos_detectados}</td>
+                                                        <td className="p-3 text-right">{datos.duracion_promedio}</td>
+                                                        <td className="p-3 text-right">{datos.gradiente_promedio}</td>
+                                                        <td className="p-3 text-right">{datos.max_temperatura}</td>
+                                                        <td className="p-3 text-right">{datos.min_temperatura}</td>
+                                                        <td className="p-3 text-right">{datos.tendencia_pendiente}</td>
+                                                        <td className="p-3 text-right">{datos.tendencia_r2}</td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            )}
+
+                        </motion.div>
+                    )}
+                </>
+            )}
+
+            {/* Resultados de Enfriamiento */}
+            {auditType === 'cooling' && coolingResult && (
+                <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="space-y-6"
+                >
+                    {coolingResult.success ? (
+                        <>
+                            {/* Métricas de Resumen */}
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div className="card p-6">
+                                    <div className="flex items-center gap-3">
+                                        <div className="w-12 h-12 rounded-full bg-red-500/10 flex items-center justify-center">
+                                            <AlertTriangle className="w-6 h-6 text-red-400" />
+                                        </div>
+                                        <div>
+                                            <p className="text-sm text-[hsl(var(--color-text-muted))]">Alertas Curvado</p>
+                                            <p className="text-2xl font-bold text-red-400">{coolingResult.resumen.total_alertas_curvado}</p>
+                                            <p className="text-xs text-[hsl(var(--color-text-muted))]">
+                                                {coolingResult.resumen.total_alertas_curvado > 0 ? 'Incumplimientos' : 'Cumple'}
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="card p-6">
+                                    <div className="flex items-center gap-3">
+                                        <div className="w-12 h-12 rounded-full bg-orange-500/10 flex items-center justify-center">
+                                            <AlertTriangle className="w-6 h-6 text-orange-400" />
+                                        </div>
+                                        <div>
+                                            <p className="text-sm text-[hsl(var(--color-text-muted))]">Alertas ENF1</p>
+                                            <p className="text-2xl font-bold text-orange-400">{coolingResult.resumen.total_alertas_enf1}</p>
+                                            <p className="text-xs text-[hsl(var(--color-text-muted))]">
+                                                {coolingResult.resumen.total_alertas_enf1 > 0 ? 'Incumplimientos' : 'Cumple'}
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="card p-6">
+                                    <div className="flex items-center gap-3">
+                                        <div className="w-12 h-12 rounded-full bg-yellow-500/10 flex items-center justify-center">
+                                            <AlertTriangle className="w-6 h-6 text-yellow-400" />
+                                        </div>
+                                        <div>
+                                            <p className="text-sm text-[hsl(var(--color-text-muted))]">Total Alertas</p>
+                                            <p className="text-2xl font-bold text-yellow-400">{coolingResult.resumen.total_alertas}</p>
+                                            <p className="text-xs text-[hsl(var(--color-text-muted))]">
+                                                {coolingResult.resumen.total_alertas} incumplimientos
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Gráfico Ciclo Completo */}
+                            {coolingResult.ciclo_series && coolingResult.ciclo_series.length > 0 && (
+                                <div className="card p-6">
+                                    <h2 className="text-xl font-semibold mb-4">🔄 Ciclo Analizado - Vista General</h2>
+                                    <div className="bg-white rounded-lg p-4">
+                                        <Plot
+                                            data={coolingResult.ciclo_series as any[]}
+                                            layout={{
+                                                title: { text: `Ciclo Analizado - ${coolingResult.horno}` },
+                                                xaxis: { title: { text: 'Tiempo' } },
+                                                yaxis: { title: { text: 'Temperatura (°C)' } },
+                                                height: 500,
+                                                hovermode: 'x unified' as any,
+                                                showlegend: true,
+                                                legend: { orientation: 'h' as any, y: -0.2 },
+                                                shapes: [{
+                                                    type: 'line' as any,
+                                                    x0: 0, x1: 1, xref: 'paper' as any,
+                                                    y0: 450, y1: 450,
+                                                    line: { color: 'red', width: 2, dash: 'dash' as any }
+                                                }],
+                                                annotations: [{
+                                                    x: 1, xref: 'paper' as any, xanchor: 'left' as any,
+                                                    y: 450, yanchor: 'middle' as any,
+                                                    text: 'Límite 450°C',
+                                                    showarrow: false,
+                                                    font: { color: 'red', size: 10 }
+                                                }]
+                                            }}
+                                            config={{ responsive: true, displayModeBar: true }}
+                                            style={{ width: '100%' }}
+                                        />
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Gráfico de Alertas */}
+                            {(coolingResult.alertas_curvado.length > 0 || coolingResult.alertas_enf1.length > 0) && coolingResult.ciclo_series && (
+                                <div className="card p-6">
+                                    <h2 className="text-xl font-semibold mb-4">⚠️ Alertas de Incumplimiento de Estándares</h2>
+                                    <div className="bg-white rounded-lg p-4">
+                                        <Plot
+                                            data={[
+                                                ...coolingResult.ciclo_series,
+                                                ...(coolingResult.alertas_curvado.length > 0 ? [{
+                                                    x: coolingResult.alertas_curvado.map(a => a.tiempo),
+                                                    y: coolingResult.alertas_curvado.map(a => a.temp_ejecutada),
+                                                    mode: 'markers',
+                                                    name: '⚠️ Alertas Curvado',
+                                                    marker: { color: 'red', size: 15, symbol: 'circle', line: { color: 'darkred', width: 2 } },
+                                                    type: 'scatter'
+                                                }] : []),
+                                                ...(coolingResult.alertas_enf1.length > 0 ? [{
+                                                    x: coolingResult.alertas_enf1.map(a => a.tiempo),
+                                                    y: coolingResult.alertas_enf1.map(a => a.temp_ejecutada),
+                                                    mode: 'markers',
+                                                    name: '⚠️ Alertas ENF1',
+                                                    marker: { color: 'orange', size: 15, symbol: 'diamond', line: { color: 'darkorange', width: 2 } },
+                                                    type: 'scatter'
+                                                }] : [])
+                                            ] as any[]}
+                                            layout={{
+                                                title: { text: 'Alertas de Incumplimiento de Estándares' },
+                                                xaxis: { title: { text: 'Tiempo' } },
+                                                yaxis: { title: { text: 'Temperatura (°С)' } },
+                                                height: 500,
+                                                hovermode: 'x unified' as any,
+                                                showlegend: true,
+                                                legend: { orientation: 'h' as any, y: -0.2 },
+                                                shapes: [
+                                                    { type: 'line' as any, x0: 0, x1: 1, xref: 'paper' as any, y0: 520, y1: 520, line: { color: 'red', width: 1.5, dash: 'dash' as any } },
+                                                    { type: 'line' as any, x0: 0, x1: 1, xref: 'paper' as any, y0: 475, y1: 475, line: { color: 'orange', width: 1.5, dash: 'dash' as any } },
+                                                    { type: 'line' as any, x0: 0, x1: 1, xref: 'paper' as any, y0: 450, y1: 450, line: { color: 'gray', width: 1, dash: 'dot' as any } }
+                                                ],
+                                                annotations: [
+                                                    { x: 0, xref: 'paper' as any, y: 520, text: 'Curvado: 520±2°C', showarrow: false, font: { color: 'red', size: 10 } },
+                                                    { x: 1, xref: 'paper' as any, y: 475, text: 'ENF1: 475±5°C', showarrow: false, font: { color: 'orange', size: 10 } }
+                                                ]
+                                            }}
+                                            config={{ responsive: true, displayModeBar: true }}
+                                            style={{ width: '100%' }}
+                                        />
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Tabla de Gradientes */}
+                            {coolingResult.gradientes_tabla && coolingResult.gradientes_tabla.length > 0 && (
+                                <div className="card p-6">
+                                    <h2 className="text-xl font-semibold mb-4">📋 Detalle de Gradientes cada 5 minutos</h2>
+                                    <div className="overflow-x-auto">
+                                        <table className="w-full text-sm">
+                                            <thead>
+                                                <tr className="border-b border-[hsl(var(--color-border))]">
+                                                    <th className="text-left py-3 px-4 font-semibold">Señal</th>
+                                                    <th className="text-left py-3 px-4 font-semibold">Inicio</th>
+                                                    <th className="text-left py-3 px-4 font-semibold">Fin</th>
+                                                    <th className="text-right py-3 px-4 font-semibold">Temp1 (°C)</th>
+                                                    <th className="text-right py-3 px-4 font-semibold">Temp2 (°C)</th>
+                                                    <th className="text-right py-3 px-4 font-semibold">Delta Temp</th>
+                                                    <th className="text-right py-3 px-4 font-semibold">Gradiente (°C/min)</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {coolingResult.gradientes_tabla.slice(0, 50).map((row, idx) => (
+                                                    <tr key={idx} className="border-b border-[hsl(var(--color-border))] hover:bg-[hsl(var(--color-bg-tertiary))]">
+                                                        <td className="py-2 px-4 truncate max-w-[200px]" title={row.señal}>{row.señal}</td>
+                                                        <td className="py-2 px-4">{row.tiempo_inicio}</td>
+                                                        <td className="py-2 px-4">{row.tiempo_fin}</td>
+                                                        <td className="py-2 px-4 text-right">{row.temp_inicial}</td>
+                                                        <td className="py-2 px-4 text-right">{row.temp_final}</td>
+                                                        <td className="py-2 px-4 text-right">{row.delta_temp}</td>
+                                                        <td className={`py-2 px-4 text-right font-semibold ${row.gradiente_C_min < 0 ? 'text-blue-400' : 'text-orange-400'}`}>
+                                                            {row.gradiente_C_min}
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                        {coolingResult.gradientes_tabla.length > 50 && (
+                                            <p className="text-sm text-[hsl(var(--color-text-muted))] mt-2 text-center">
+                                                Mostrando 50 de {coolingResult.gradientes_tabla.length} registros
+                                            </p>
+                                        )}
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Tabla de Alertas Curvado */}
+                            {coolingResult.alertas_curvado && coolingResult.alertas_curvado.length > 0 && (
+                                <div className="card p-6">
+                                    <h2 className="text-xl font-semibold mb-4 text-red-400">🔴 Alertas de Curvado (&lt; 520±2°C)</h2>
+                                    <div className="overflow-x-auto">
+                                        <table className="w-full text-sm">
+                                            <thead>
+                                                <tr className="border-b border-[hsl(var(--color-border))]">
+                                                    <th className="text-left py-3 px-4 font-semibold">Fecha/Hora</th>
+                                                    <th className="text-right py-3 px-4 font-semibold">Temp Ejecutada (°C)</th>
+                                                    <th className="text-center py-3 px-4 font-semibold">Temp Límite</th>
+                                                    <th className="text-right py-3 px-4 font-semibold">Delta (°C)</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {coolingResult.alertas_curvado.slice(0, 20).map((row, idx) => (
+                                                    <tr key={idx} className="border-b border-[hsl(var(--color-border))] hover:bg-red-500/5">
+                                                        <td className="py-2 px-4">{new Date(row.tiempo).toLocaleString()}</td>
+                                                        <td className="py-2 px-4 text-right text-red-400 font-semibold">{row.temp_ejecutada}</td>
+                                                        <td className="py-2 px-4 text-center">{row.temp_limite}</td>
+                                                        <td className="py-2 px-4 text-right">{row.delta}</td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Tabla de Alertas ENF1 */}
+                            {coolingResult.alertas_enf1 && coolingResult.alertas_enf1.length > 0 && (
+                                <div className="card p-6">
+                                    <h2 className="text-xl font-semibold mb-4 text-orange-400">🟠 Alertas de Enfriamiento 1 (&gt; 475±5°C)</h2>
+                                    <div className="overflow-x-auto">
+                                        <table className="w-full text-sm">
+                                            <thead>
+                                                <tr className="border-b border-[hsl(var(--color-border))]">
+                                                    <th className="text-left py-3 px-4 font-semibold">Fecha/Hora</th>
+                                                    <th className="text-right py-3 px-4 font-semibold">Temp Ejecutada (°C)</th>
+                                                    <th className="text-center py-3 px-4 font-semibold">Temp Límite</th>
+                                                    <th className="text-right py-3 px-4 font-semibold">Delta (°C)</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {coolingResult.alertas_enf1.slice(0, 20).map((row, idx) => (
+                                                    <tr key={idx} className="border-b border-[hsl(var(--color-border))] hover:bg-orange-500/5">
+                                                        <td className="py-2 px-4">{new Date(row.tiempo).toLocaleString()}</td>
+                                                        <td className="py-2 px-4 text-right text-orange-400 font-semibold">{row.temp_ejecutada}</td>
+                                                        <td className="py-2 px-4 text-center">{row.temp_limite}</td>
+                                                        <td className="py-2 px-4 text-right">{row.delta}</td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            )}
+                            {/* Detailed Results by Signal */}
+                            <div className="card p-6">
+                                <h2 className="text-xl font-semibold mb-4">📋 Resumen Detallado de Resultados</h2>
+                                <div className="space-y-3">
+                                    {Object.entries(coolingResult.resultados).map(([señal, datos]) => (
+                                        <div key={señal} className="border border-[hsl(var(--color-border))] rounded-lg overflow-hidden">
+                                            <button
+                                                onClick={() => toggleSignal(señal)}
+                                                className="w-full px-4 py-3 flex items-center justify-between bg-[hsl(var(--color-bg-tertiary))] hover:bg-[hsl(var(--color-bg-elevated))] transition-colors"
+                                            >
+                                                <span className="flex items-center gap-2">
+                                                    <span>{datos.es_señal_critica ? '✓' : '○'}</span>
+                                                    <span className="font-medium">{señal}</span>
+                                                    {datos.es_señal_critica && (
+                                                        <span className="text-xs bg-orange-500/20 text-orange-400 px-2 py-0.5 rounded">
+                                                            SEÑAL CRÍTICA
+                                                        </span>
+                                                    )}
+                                                </span>
+                                                <span className="text-[hsl(var(--color-text-muted))]">
+                                                    {expandedSignals[señal] ? '▼' : '▶'}
+                                                </span>
+                                            </button>
+                                            {expandedSignals[señal] && (
+                                                <div className="p-4 bg-[hsl(var(--color-bg-secondary))]">
+                                                    <p className="text-sm mb-3">
+                                                        <strong>Tipo:</strong> {datos.es_señal_critica ? '🔥 SEÑAL CRÍTICA' : '📊 Señal secundaria'}
+                                                    </p>
+                                                    {datos.num_gradientes > 0 && (
+                                                        <div className="grid grid-cols-3 gap-4 mb-4">
+                                                            <div className="text-center p-3 bg-[hsl(var(--color-bg-tertiary))] rounded-lg">
+                                                                <p className="text-xs text-[hsl(var(--color-text-muted))]">Gradiente promedio</p>
+                                                                <p className="text-lg font-semibold">{datos.gradiente_promedio} °C/min</p>
+                                                            </div>
+                                                            <div className="text-center p-3 bg-[hsl(var(--color-bg-tertiary))] rounded-lg">
+                                                                <p className="text-xs text-[hsl(var(--color-text-muted))]">Gradiente máximo</p>
+                                                                <p className="text-lg font-semibold">{datos.gradiente_max} °C/min</p>
+                                                            </div>
+                                                            <div className="text-center p-3 bg-[hsl(var(--color-bg-tertiary))] rounded-lg">
+                                                                <p className="text-xs text-[hsl(var(--color-text-muted))]">Mediciones (5 min)</p>
+                                                                <p className="text-lg font-semibold">{datos.num_gradientes}</p>
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                    {datos.gradientes_5min && datos.gradientes_5min.length > 0 && (
+                                                        <div className="text-sm">
+                                                            <p className="font-medium mb-2">Primeras mediciones de gradiente:</p>
+                                                            {datos.gradientes_5min.slice(0, 3).map((grad: any, i: number) => (
+                                                                <p key={i} className="text-[hsl(var(--color-text-muted))]">
+                                                                    {i + 1}. {new Date(grad.tiempo_inicio).toLocaleTimeString()} → {grad.gradiente_C_min} °C/min ({grad.temp_inicial}°C → {grad.temp_final}°C)
+                                                                </p>
+                                                            ))}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </>
+                    ) : (
+                        <div className="card p-6">
+                            <div className="text-center py-12">
+                                <div className="w-16 h-16 rounded-full bg-red-500/10 flex items-center justify-center mx-auto mb-4">
+                                    <AlertTriangle className="w-8 h-8 text-red-400" />
+                                </div>
+                                <h3 className="text-lg font-semibold mb-2">Error en el Análisis</h3>
+                                <p className="text-[hsl(var(--color-text-secondary))]">
+                                    {coolingResult.error || 'No se pudo completar el análisis'}
+                                </p>
+                            </div>
+                        </div>
+                    )}
+                </motion.div>
+            )}
+
+            {/* Resultados Tiempos Muertos */}
+            {auditType === 'downtime' && downtimeResult && (
+                <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="space-y-6"
+                >
+                    {/* Resumen */}
+                    <div className="card p-6">
+                        <h2 className="text-xl font-semibold mb-4">Resumen de Tiempos Muertos</h2>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div className="bg-[hsl(var(--color-bg-tertiary))] rounded-lg p-4">
+                                <p className="text-sm text-[hsl(var(--color-text-muted))] mb-1">Horno / Cabinas</p>
+                                <p className="font-semibold">{downtimeResult.horno} ({tipoCabinas})</p>
+                            </div>
+                            <div className="bg-[hsl(var(--color-bg-tertiary))] rounded-lg p-4">
+                                <p className="text-sm text-[hsl(var(--color-text-muted))] mb-1">Periodo Analizado</p>
+                                <p className="font-semibold text-xs">{downtimeResult.start_time}</p>
+                            </div>
+                            <div className="bg-orange-500/10 border border-orange-500/20 rounded-lg p-4">
+                                <p className="text-sm text-[hsl(var(--color-text-muted))] mb-1">Tiempo Total Inactivo</p>
+                                <p className="text-2xl font-bold text-orange-400">{downtimeResult.global_inactive_minutes} min</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Gráfico */}
+                    {downtimeResult.grafico_series && (
+                        <div className="card p-6">
+                            <h2 className="text-xl font-semibold mb-4">Análisis Visual</h2>
+                            <div className="bg-white rounded-lg p-4">
+                                <Plot
+                                    data={downtimeResult.grafico_series}
+                                    layout={{
+                                        title: { text: 'Detección de Inactividad' },
+                                        xaxis: { title: { text: 'Tiempo' } },
+                                        yaxis: { title: { text: 'Temperatura (°C)' } },
+                                        hovermode: 'closest',
+                                        showlegend: true,
+                                        legend: { orientation: 'h', y: -0.2 }
+                                    }}
+                                    config={{ responsive: true }}
+                                    style={{ width: '100%', height: '500px' }}
+                                />
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Tabla de Episodios por Señal */}
+                    <div className="card p-6">
+                        <h2 className="text-xl font-semibold mb-4">Detalle por Señal</h2>
+                        {Object.entries(downtimeResult.signals_analysis).map(([signal, data]) => (
+                            <div key={signal} className="mb-6 last:mb-0">
+                                <div className="flex items-center justify-between mb-2 p-2 bg-[hsl(var(--color-bg-tertiary))] rounded">
+                                    <h3 className="font-medium text-lg">{signal}</h3>
+                                    <span className="text-orange-400 font-bold">{data.total_min} min perdidos</span>
+                                </div>
+                                {data.episodios.length > 0 ? (
+                                    <div className="overflow-x-auto">
+                                        <table className="w-full text-sm">
+                                            <thead>
+                                                <tr className="border-b border-[hsl(var(--color-border))]">
+                                                    <th className="text-left p-2">Inicio</th>
+                                                    <th className="text-left p-2">Fin</th>
+                                                    <th className="text-right p-2">Duración (min)</th>
+                                                    <th className="text-right p-2">Temp Prom (°C)</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {data.episodios.map((ep, idx) => (
+                                                    <tr key={idx} className="border-b border-[hsl(var(--color-border))]/50 hover:bg-[hsl(var(--color-bg-tertiary))]">
+                                                        <td className="p-2">{ep.start}</td>
+                                                        <td className="p-2">{ep.end}</td>
+                                                        <td className="p-2 text-right font-medium">{ep.duration_min}</td>
+                                                        <td className="p-2 text-right">{ep.temp_avg}</td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                ) : (
+                                    <p className="text-sm text-[hsl(var(--color-text-muted))] pl-2">No se detectaron tiempos muertos.</p>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+                </motion.div>
+            )}
+
+            {/* Interfaz de Piezas Quietas */}
+            {auditType === 'stalled_pieces' && (
+                <>
+                    {/* Formulario para ejecutar análisis */}
+                    <div className="card p-6">
+                        <h2 className="text-xl font-semibold mb-4">Análisis de Piezas Quietas</h2>
+                        <p className="text-[hsl(var(--color-text-muted))] mb-6">
+                            Este análisis identifica piezas que han estado esperando en producción por períodos prolongados,
+                            tanto en hornos (ENTH, CURV) como en la estación de empalme.
+                        </p>
+
+                        <div className="flex justify-end">
+                            <button
+                                onClick={handleAnalyze}
+                                disabled={loading}
+                                className="btn btn-primary flex items-center gap-2"
+                            >
+                                {loading ? (
+                                    <>
+                                        <Loader2 className="w-4 h-4 animate-spin" />
+                                        Consultando...
+                                    </>
+                                ) : (
+                                    <>
+                                        <ClipboardCheck className="w-4 h-4" />
+                                        Consultar Piezas Quietas
+                                    </>
+                                )}
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Resultados de Piezas Quietas */}
+                    {stalledPiecesResult && (
+                        <motion.div
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            className="space-y-6"
+                        >
+                            {/* Estadísticas Generales */}
+                            <div className="card p-6">
+                                <h2 className="text-xl font-semibold mb-6">Resumen General</h2>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    {/* Estadísticas de Hornos */}
+                                    <div className="bg-gradient-to-br from-orange-500/10 to-red-500/10 border border-orange-500/20 rounded-lg p-6">
+                                        <div className="flex items-center gap-3 mb-4">
+                                            <div className="w-12 h-12 rounded-full bg-orange-500/20 flex items-center justify-center">
+                                                <Flame className="w-6 h-6 text-orange-400" />
+                                            </div>
+                                            <h3 className="text-lg font-semibold">Hornos (ENTH, CURV)</h3>
+                                        </div>
+                                        <div className="space-y-2">
+                                            <div className="flex justify-between">
+                                                <span className="text-[hsl(var(--color-text-muted))]">Total de piezas:</span>
+                                                <span className="font-bold text-orange-400">{stalledPiecesResult.stats.furnaces.total}</span>
+                                            </div>
+                                            <div className="flex justify-between">
+                                                <span className="text-[hsl(var(--color-text-muted))]">Críticas (Rojo/Negro):</span>
+                                                <span className="font-bold text-red-400">{stalledPiecesResult.stats.furnaces.critical}</span>
+                                            </div>
+                                            <div className="flex justify-between">
+                                                <span className="text-[hsl(var(--color-text-muted))]">Promedio de horas:</span>
+                                                <span className="font-bold">{stalledPiecesResult.stats.furnaces.avg_hours.toFixed(1)}h</span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Estadísticas de Empalme */}
+                                    <div className="bg-gradient-to-br from-purple-500/10 to-pink-500/10 border border-purple-500/20 rounded-lg p-6">
+                                        <div className="flex items-center gap-3 mb-4">
+                                            <div className="w-12 h-12 rounded-full bg-purple-500/20 flex items-center justify-center">
+                                                <AlertTriangle className="w-6 h-6 text-purple-400" />
+                                            </div>
+                                            <h3 className="text-lg font-semibold">Empalme (05EMPAL)</h3>
+                                        </div>
+                                        <div className="space-y-2">
+                                            <div className="flex justify-between">
+                                                <span className="text-[hsl(var(--color-text-muted))]">Total de piezas:</span>
+                                                <span className="font-bold text-purple-400">{stalledPiecesResult.stats.empalme.total}</span>
+                                            </div>
+                                            <div className="flex justify-between">
+                                                <span className="text-[hsl(var(--color-text-muted))]">Críticas (Rojo/Negro):</span>
+                                                <span className="font-bold text-red-400">{stalledPiecesResult.stats.empalme.critical}</span>
+                                            </div>
+                                            <div className="flex justify-between">
+                                                <span className="text-[hsl(var(--color-text-muted))]">Promedio de horas:</span>
+                                                <span className="font-bold">{stalledPiecesResult.stats.empalme.avg_hours.toFixed(1)}h</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Tabla de Piezas en Hornos */}
+                            {stalledPiecesResult.furnaces.length > 0 && (
+                                <div className="card p-6">
+                                    <div className="flex items-center justify-between mb-4">
+                                        <div>
+                                            <h2 className="text-xl font-semibold inline-block mr-3">Piezas en Hornos (≥12h)</h2>
+                                            <span className="text-sm text-[hsl(var(--color-text-muted))]">
+                                                {stalledPiecesResult.furnaces.length} piezas
+                                            </span>
+                                        </div>
+                                        <button
+                                            onClick={() => exportToExcel(stalledPiecesResult.furnaces, 'Piezas_Quietas_Hornos')}
+                                            className="btn btn-secondary flex items-center gap-2 text-sm py-1.5 px-3"
+                                            title="Exportar a Excel"
+                                        >
+                                            <Download className="w-4 h-4" />
+                                            Exportar
+                                        </button>
+                                    </div>
+                                    <div className="overflow-x-auto">
+                                        <table className="w-full text-sm">
+                                            <thead>
+                                                <tr className="border-b border-[hsl(var(--color-border))]">
+                                                    <th className="text-left p-3">Orden</th>
+                                                    <th className="text-left p-3">Tipo Pieza</th>
+                                                    <th className="text-left p-3">Vehículo</th>
+                                                    <th className="text-left p-3">Nivel</th>
+                                                    <th className="text-left p-3">Horno</th>
+                                                    <th className="text-right p-3">Horas Quietas</th>
+                                                    <th className="text-center p-3">TOC</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {stalledPiecesResult.furnaces.map((piece, idx) => (
+                                                    <tr
+                                                        key={idx}
+                                                        className="border-b border-[hsl(var(--color-border))]/50 hover:bg-[hsl(var(--color-bg-tertiary))]"
+                                                    >
+                                                        <td className="p-3 font-medium">{piece.Orden}</td>
+                                                        <td className="p-3">{piece.tipoPieza}</td>
+                                                        <td className="p-3">{piece.Vehiculo}</td>
+                                                        <td className="p-3">{piece.Nivel}</td>
+                                                        <td className="p-3">{piece.KeyModel || '-'}</td>
+                                                        <td className="p-3 text-right font-bold">{piece.Horas}h</td>
+                                                        <td className="p-3 text-center">
+                                                            <span
+                                                                className={`px-3 py-1 rounded-full text-xs font-medium ${piece.ColorTOC === 'Negro'
+                                                                    ? 'bg-gray-900 text-white'
+                                                                    : piece.ColorTOC === 'Rojo'
+                                                                        ? 'bg-red-500 text-white'
+                                                                        : piece.ColorTOC === 'Amarillo'
+                                                                            ? 'bg-yellow-500 text-black'
+                                                                            : piece.ColorTOC === 'Verde'
+                                                                                ? 'bg-green-500 text-white'
+                                                                                : 'bg-blue-500 text-white'
+                                                                    }`}
+                                                            >
+                                                                {piece.ColorTOC}
+                                                            </span>
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Tabla de Piezas en Empalme */}
+                            {stalledPiecesResult.empalme.length > 0 && (
+                                <div className="card p-6">
+                                    <div className="flex items-center justify-between mb-4">
+                                        <div>
+                                            <h2 className="text-xl font-semibold inline-block mr-3">Piezas en Empalme (≥10h, Críticas)</h2>
+                                            <span className="text-sm text-[hsl(var(--color-text-muted))]">
+                                                {stalledPiecesResult.empalme.length} piezas
+                                            </span>
+                                        </div>
+                                        <button
+                                            onClick={() => exportToExcel(stalledPiecesResult.empalme, 'Piezas_Quietas_Empalme')}
+                                            className="btn btn-secondary flex items-center gap-2 text-sm py-1.5 px-3"
+                                            title="Exportar a Excel"
+                                        >
+                                            <Download className="w-4 h-4" />
+                                            Exportar
+                                        </button>
+                                    </div>
+                                    <div className="overflow-x-auto">
+                                        <table className="w-full text-sm">
+                                            <thead>
+                                                <tr className="border-b border-[hsl(var(--color-border))]">
+                                                    <th className="text-left p-3">Orden</th>
+                                                    <th className="text-left p-3">Tipo Pieza</th>
+                                                    <th className="text-left p-3">Vehículo</th>
+                                                    <th className="text-left p-3">Nivel</th>
+                                                    <th className="text-right p-3">Horas Quietas</th>
+                                                    <th className="text-center p-3">TOC</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {stalledPiecesResult.empalme.map((piece, idx) => (
+                                                    <tr
+                                                        key={idx}
+                                                        className="border-b border-[hsl(var(--color-border))]/50 hover:bg-[hsl(var(--color-bg-tertiary))]"
+                                                    >
+                                                        <td className="p-3 font-medium">{piece.Orden}</td>
+                                                        <td className="p-3">{piece.tipoPieza}</td>
+                                                        <td className="p-3">{piece.Vehiculo}</td>
+                                                        <td className="p-3">{piece.Nivel}</td>
+                                                        <td className="p-3 text-right font-bold">{piece.Horas}h</td>
+                                                        <td className="p-3 text-center">
+                                                            <span
+                                                                className={`px-3 py-1 rounded-full text-xs font-medium ${piece.ColorTOC === 'Negro'
+                                                                    ? 'bg-gray-900 text-white'
+                                                                    : piece.ColorTOC === 'Rojo'
+                                                                        ? 'bg-red-500 text-white'
+                                                                        : 'bg-yellow-500 text-black'
+                                                                    }`}
+                                                            >
+                                                                {piece.ColorTOC}
+                                                            </span>
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Mensaje cuando no hay datos */}
+                            {stalledPiecesResult.furnaces.length === 0 && stalledPiecesResult.empalme.length === 0 && (
+                                <div className="card p-12 text-center">
+                                    <CheckCircle className="w-16 h-16 text-green-400 mx-auto mb-4" />
+                                    <p className="text-xl text-[hsl(var(--color-text))]">
+                                        ¡Excelente! No hay piezas estancadas en este momento.
+                                    </p>
+                                    <p className="text-sm text-[hsl(var(--color-text-muted))] mt-2">
+                                        Todos los procesos están fluyendo normalmente.
+                                    </p>
+                                </div>
+                            )}
+                        </motion.div>
+                    )}
+                </>
+            )}
+
+        </div>
+    )
+}

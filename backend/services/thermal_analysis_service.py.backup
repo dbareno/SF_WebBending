@@ -1,0 +1,482 @@
+# -*- coding: utf-8 -*-
+"""
+Thermal Analysis Service - Integración del código CicloTermicoAnalyzer del usuario
+===================================================================================
+Este módulo integra el código existente del usuario para análisis de ciclos térmicos.
+Proporciona funcionalidades de:
+- Análisis de rampas térmicas
+- Detección de picos y ciclos
+- Cálculo de gradientes
+- Análisis de enfriamiento
+- Exportación a Excel y visualizaciones
+"""
+
+import matplotlib
+matplotlib.use('Agg')  # Backend no interactivo para servidor
+
+import matplotlib.pyplot as plt
+from datetime import datetime, timedelta
+import pandas as pd
+import numpy as np
+from scipy.signal import find_peaks
+from numpy.polynomial import Polynomial
+from typing import Dict, List, Tuple, Optional
+
+from backend.services.database_service import get_database_service
+from backend.utils.logger import thermal_logger
+
+
+def sanitize_for_json(obj):
+    """
+    Limpia recursivamente valores pandas NA/NAType de objetos para serialización JSON
+    """
+    if isinstance(obj, dict):
+        return {k: sanitize_for_json(v) for k, v in obj.items()}
+    elif isinstance(obj, (list, tuple)):
+        return [sanitize_for_json(item) for item in obj]
+    elif obj is None:
+        return None
+    # Verificar NAType ANTES de intentar cualquier conversión
+    elif hasattr(pd, 'NA') and obj is pd.NA:
+        return None
+    elif isinstance(obj, type(pd.NA)) if hasattr(pd, 'NA') else False:
+        return None
+    elif hasattr(obj, 'item'):  # numpy scalar
+        try:
+            val = obj.item()
+            if isinstance(val, (int, float)):
+                return val if not (isinstance(val, float) and (val != val or val == float('inf') or val == float('-inf'))) else None
+            return val
+        except:
+            return None
+    elif isinstance(obj, (int, float, str, bool)):
+        if isinstance(obj, float) and (obj != obj or obj == float('inf') or obj == float('-inf')):
+            return None
+        return obj
+    else:
+        # Último recurso: intentar convertir a string
+        try:
+            return str(obj)
+        except:
+            return None
+
+
+
+class ThermalAnalysisService:
+    """
+    Servicio para análisis de ciclos térmicos
+    Basado en CicloTermicoAnalyzer del usuario
+    """
+    
+    CMAP = 'tab10'  # Colormap para gráficos
+    
+    def __init__(self):
+        self.logger = thermal_logger
+        self.db_service = get_database_service()
+    
+    @staticmethod
+    def detectar_picos(signal: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+        """Detecta picos mínimos y máximos en una señal"""
+        min_peaks, _ = find_peaks(-signal, distance=70, prominence=10)
+        max_peaks, _ = find_peaks(signal, distance=70, prominence=10)
+        return min_peaks, max_peaks
+    
+    @staticmethod
+    def procesar_picos(df: pd.DataFrame, min_peaks, max_peaks) -> pd.DataFrame:
+        """Procesa y combina los picos detectados con cálculos de tiempo y gradiente"""
+        # Crear DataFrame combinado de picos
+        # Convertir valores a float para evitar NAType
+        min_values = [float(x) if not pd.isna(x) else 0.0 for x in df.iloc[min_peaks]['DATO'].tolist()]
+        max_values = [float(x) if not pd.isna(x) else 0.0 for x in df.iloc[max_peaks]['DATO'].tolist()]
+        
+        picos = pd.DataFrame({
+            'Time': np.concatenate([df.iloc[min_peaks]['TIEMPO'].values,
+                                   df.iloc[max_peaks]['TIEMPO'].values]),
+            'Valor_Pico': np.concatenate([min_values, max_values]),
+            'Tipo': ['Min']*len(min_peaks) + ['Max']*len(max_peaks)
+        }).sort_values('Time').reset_index(drop=True)
+        
+        # Eliminar picos consecutivos del mismo tipo
+        picos = picos[picos['Tipo'] != picos['Tipo'].shift()]
+        
+        # Calcular métricas temporales
+        picos['Time'] = pd.to_datetime(picos['Time'])
+        picos['Delta_Tiempo'] = picos['Time'].diff().dt.total_seconds()/60  # en minutos
+        picos['Delta_Temperatura'] = picos['Valor_Pico'].diff()
+        
+        # Calcular gradiente de forma segura
+        with np.errstate(divide='ignore', invalid='ignore'):
+            gradiente = picos['Delta_Temperatura'] / picos['Delta_Tiempo']
+            gradiente = gradiente.replace([np.inf, -np.inf], 0)
+            gradiente = gradiente.fillna(0)
+            picos['Gradiente'] = gradiente.round(2)
+        
+        picos['Hora'] = picos['Time'].dt.strftime('%H:%M')
+        
+        return picos
+    
+    @staticmethod
+    def calcular_tendencia(tiempo, signal):
+        """Calcula la tendencia lineal de una señal"""
+        # Convertir tiempo a números para el ajuste
+        tiempo_numerico = np.arange(len(signal))
+        
+        # Convertir signal a numérico de forma segura
+        signal_numeric = pd.to_numeric(signal, errors='coerce')
+        
+        # Filtrar valores válidos (no NaN)
+        mask = ~np.isnan(signal_numeric)
+        if np.sum(mask) < 2:  # Necesitamos al menos 2 puntos
+            return 0, 0, None
+        
+        tiempo_valido = tiempo_numerico[mask]
+        signal_valido = signal_numeric[mask]
+        
+        # Ajuste lineal
+        poly = Polynomial.fit(tiempo_valido, signal_valido, 1)
+        pendiente = poly.convert().coef[1]  # Coeficiente lineal
+        
+        # Calcular R²
+        y_pred = poly(tiempo_valido)
+        ss_res = np.sum((signal_valido - y_pred) ** 2)
+        ss_tot = np.sum((signal_valido - np.mean(signal_valido)) ** 2)
+        r_squared = 1 - (ss_res / ss_tot) if ss_tot != 0 else 0
+        
+        # Pendiente por minuto (asumiendo 1 punto por minuto)
+        pendiente_por_minuto = pendiente
+        
+        return pendiente_por_minuto, r_squared, poly
+    
+    @staticmethod
+    def format_hours_minutes(minutes: float) -> str:
+        """Formatea minutos a horas y minutos"""
+        decimal_hours = minutes / 60
+        hours = int(decimal_hours)
+        remaining_minutes = int((decimal_hours - hours) * 60)
+        return f"{hours}h {remaining_minutes}min"
+    
+    def analizar_ciclos(
+        self,
+        start_time: str,
+        end_time: str,
+        horno: str,
+        filtro_cabinas: Optional[str] = None
+    ) -> Tuple[Dict, plt.Figure, str]:
+        """
+        Función principal de análisis con cálculos completos de ciclos
+        
+        Args:
+            start_time: Inicio (formato: 'YYYY-MM-DD HH:MM:SS')
+            end_time: Fin
+            horno: Código del horno
+            filtro_cabinas: Filtro opcional para cabinas específicas
+        
+        Returns:
+            Tuple (ciclos_dict, figura, horno, series_data)
+        """
+        # Obtener y preparar datos
+        df = self.db_service.get_thermal_cycles(horno, start_time, end_time)
+        
+        tiempo_total = len(df['TIEMPO'].unique())
+        
+        # Filtrar señales
+        señales = df['tabla'].unique()
+        if filtro_cabinas:
+            señales = [s for s in señales if filtro_cabinas.lower() in s.lower()]
+        
+        # Configurar gráfico
+        fig, ax = plt.subplots(figsize=(9, 6))
+        ax.set_title(f'Análisis de Ciclos Térmicos - {horno}', fontsize=14)
+        ax.set_xlabel('Tiempo', fontsize=12)
+        ax.set_ylabel('Temperatura (°C)', fontsize=12)
+        ax.grid(True, linestyle='--', alpha=0.7)
+        
+        colores = plt.colormaps[self.CMAP](range(len(señales)))
+        ciclos = {}
+        
+        for idx, señal in enumerate(señales):
+            # Procesar señal individual
+            grupo = df[df['tabla'] == señal].copy()
+            
+            # Convertir DATO a numpy float64 INMEDIATAMENTE para evitar problemas con NAType
+            # Esto es CRÍTICO - debe ser lo primero que se hace
+            signal = np.array(grupo['DATO'].tolist(), dtype=np.float64)
+            signal = np.where(np.isnan(signal), 0, signal)  # Reemplazar NaN con 0
+            
+            tiempo = pd.to_datetime(grupo['TIEMPO'])
+            
+            # Detección y procesamiento de picos
+            min_peaks, max_peaks = self.detectar_picos(signal)
+            picos = self.procesar_picos(grupo, min_peaks, max_peaks)
+            
+            # Calcular tendencia
+            pendiente, r_squared, poly_fit = self.calcular_tendencia(tiempo, signal)
+            
+            # Calcular estadísticas de ciclos
+            ciclos_completos = picos[picos['Delta_Tiempo'] > 50]
+            
+            # Limpiar listas - convertir a float y eliminar NaN
+            duraciones_limpias = []
+            if not ciclos_completos.empty:
+                for x in ciclos_completos['Delta_Tiempo'].tolist():
+                    try:
+                        val = float(x)
+                        if not (val != val or val == float('inf') or val == float('-inf')):  # No NaN, inf, -inf
+                            duraciones_limpias.append(val)
+                    except:
+                        pass
+            
+            gradientes_limpios = []
+            if not ciclos_completos.empty:
+                for x in ciclos_completos['Gradiente'].tolist():
+                    try:
+                        val = float(x)
+                        if not (val != val or val == float('inf') or val == float('-inf')):  # No NaN, inf, -inf
+                            gradientes_limpios.append(val)
+                    except:
+                        pass
+            
+            # Calcular temperaturas de forma segura
+            max_temp = float(np.max(signal)) if len(signal) > 0 else 0
+            min_temp = float(np.min(signal)) if len(signal) > 0 else 0
+            
+            # Asegurar que pendiente y r_squared son float
+            try:
+                pendiente_val = float(pendiente) if pendiente is not None else 0
+            except:
+                pendiente_val = 0
+            
+            try:
+                r_squared_val = float(r_squared) if r_squared is not None else 0
+            except:
+                r_squared_val = 0
+            
+            ciclos[señal] = {
+                'duraciones': duraciones_limpias,
+                'gradientes': gradientes_limpios,
+                'tiempo_curvado': tiempo_total,
+                'max_temp': max_temp,
+                'min_temp': min_temp,
+                'tendencia_pendiente': round(pendiente_val, 4),
+                'tendencia_r2': round(r_squared_val, 3)
+            }
+            
+            # Plotting
+            ax.plot(tiempo, signal, label=señal[:30], color=colores[idx], linewidth=1.5)
+        
+        # Configuración final del gráfico
+        ax.legend(loc='upper center', bbox_to_anchor=(0.5, -0.15), ncol=3, fontsize='small')
+        plt.tight_layout()
+        ax.set_ylim(bottom=0, top=700)
+
+        # Preparar datos para gráfico interactivo
+        series_data = []
+        for señal in señales:
+            grupo = df[df['tabla'] == señal].copy()
+            # Convertir timestamps a ISO format string para JSON serializable
+            tiempos_iso = pd.to_datetime(grupo['TIEMPO']).dt.strftime('%Y-%m-%dT%H:%M:%S').tolist()
+            valores = grupo['DATO'].tolist()
+            
+            series_data.append({
+                'name': señal,
+                'x': tiempos_iso,
+                'y': valores,
+                'type': 'scatter',
+                'mode': 'lines',
+                'line': {'width': 2}
+            })
+        
+        # Sanitizar datos para eliminar NA/NAType antes de retornar
+        ciclos_limpios = sanitize_for_json(ciclos)
+        series_data_limpios = sanitize_for_json(series_data)
+        
+        return ciclos_limpios, fig, horno, series_data_limpios
+    
+    def analizar_enfriamiento(
+        self,
+        start_time: str,
+        end_time: str,
+        horno: str
+    ) -> Tuple[Dict, plt.Figure]:
+        """
+        Analiza el proceso de enfriamiento con gradientes cada 5 min y temperaturas cada 10 min
+        
+        Returns:
+            Tuple (resultados_dict, figura, series_data)
+        """
+        # Obtener datos
+        df = self.db_service.get_thermal_cycles(horno, start_time, end_time)
+        
+        # Filtrar solo señales Control, excluir Setpoint
+        df = df[df['tabla'].str.contains('Control', case=False) & 
+                ~df['tabla'].str.contains('Setpoint', case=False)]
+        
+        señales_criticas = ['Curvado_TemperaturaControl', 'E1_TemperaturaControl']
+        
+        resultados_enfriamiento = {}
+        
+        # Configurar gráfico
+        fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(14, 10))
+        fig.suptitle(f'Análisis de Enfriamiento - {horno}', fontsize=16, fontweight='bold')
+        
+        colores = plt.colormaps[self.CMAP](range(len(df['tabla'].unique())))
+        
+        for idx, tabla in enumerate(df['tabla'].unique()):
+            grupo = df[df['tabla'] == tabla].copy()
+            
+            # Filtrar solo temperaturas > 450°C
+            grupo_enfriamiento = grupo[grupo['DATO'] > 450].copy()
+            
+            if grupo_enfriamiento.empty:
+                continue
+            
+            # Convertir tiempo a datetime
+            grupo_enfriamiento['TIEMPO'] = pd.to_datetime(grupo_enfriamiento['TIEMPO'])
+            grupo_enfriamiento = grupo_enfriamiento.sort_values('TIEMPO').reset_index(drop=True)
+            
+            # Análisis de gradientes cada 5 minutos
+            ventana_5min = pd.Timedelta(minutes=5)
+            tiempo_inicio = grupo_enfriamiento['TIEMPO'].iloc[0]
+            tiempo_fin = grupo_enfriamiento['TIEMPO'].iloc[-1]
+            
+            gradientes_5min = []
+            tiempos_gradientes = []
+            
+            tiempo_actual = tiempo_inicio
+            while tiempo_actual <= tiempo_fin:
+                ventana_end = tiempo_actual + ventana_5min
+                
+                mask = (grupo_enfriamiento['TIEMPO'] >= tiempo_actual) & \
+                       (grupo_enfriamiento['TIEMPO'] < ventana_end)
+                datos_ventana = grupo_enfriamiento[mask]
+                
+                if len(datos_ventana) >= 2:
+                    temp_inicial = datos_ventana['DATO'].iloc[0]
+                    temp_final = datos_ventana['DATO'].iloc[-1]
+                    delta_temp = temp_final - temp_inicial
+                    delta_tiempo = (datos_ventana['TIEMPO'].iloc[-1] - 
+                                    datos_ventana['TIEMPO'].iloc[0]).total_seconds() / 60
+                    
+                    if delta_tiempo > 0:
+                        gradiente = delta_temp / delta_tiempo
+                        
+                        if gradiente < 0:
+                            gradientes_5min.append({
+                                'tiempo_inicio': tiempo_actual,
+                                'tiempo_fin': ventana_end,
+                                'gradiente_C_min': round(gradiente, 3),
+                                'temp_inicial': round(temp_inicial, 1),
+                                'temp_final': round(temp_final, 1),
+                                'delta_temp': round(delta_temp, 1)
+                            })
+                            tiempos_gradientes.append(tiempo_actual + ventana_5min/2)
+                
+                tiempo_actual += ventana_5min
+            
+            # Temperaturas cada 10 minutos (solo señales críticas)
+            temp_10min = []
+            if any(critica.lower() in tabla.lower() for critica in señales_criticas):
+                ventana_10min = pd.Timedelta(minutes=10)
+                tiempo_actual = tiempo_inicio
+                
+                while tiempo_actual <= tiempo_fin:
+                    ventana_end = tiempo_actual + ventana_10min
+                    
+                    mask = (grupo_enfriamiento['TIEMPO'] >= tiempo_actual) & \
+                           (grupo_enfriamiento['TIEMPO'] < ventana_end)
+                    datos_ventana = grupo_enfriamiento[mask]
+                    
+                    if len(datos_ventana) > 0:
+                        temp_10min.append({
+                            'tiempo_inicio': tiempo_actual,
+                            'tiempo_fin': ventana_end,
+                            'temp_max': round(datos_ventana['DATO'].max(), 1),
+                            'temp_min': round(datos_ventana['DATO'].min(), 1),
+                            'temp_promedio': round(datos_ventana['DATO'].mean(), 1)
+                        })
+                    
+                    tiempo_actual += ventana_10min
+            
+            # Guardar resultados
+            resultados_enfriamiento[tabla] = {
+                'gradientes_5min': gradientes_5min,
+                'temp_10min': temp_10min,
+                'gradiente_promedio': round(np.mean([g['gradiente_C_min'] for g in gradientes_5min]), 3) if gradientes_5min else None,
+                'gradiente_max': min([g['gradiente_C_min'] for g in gradientes_5min]) if gradientes_5min else None,
+                'es_señal_critica': any(critica.lower() in tabla.lower() for critica in señales_criticas)
+            }
+            
+            # Gráfico 1: Temperatura
+            ax1.plot(grupo_enfriamiento['TIEMPO'], grupo_enfriamiento['DATO'], 
+                    label=tabla[:30], color=colores[idx], linewidth=2, alpha=0.8)
+            
+            # Marcar puntos de gradientes
+            if tiempos_gradientes:
+                gradientes_plot = [grupo_enfriamiento[grupo_enfriamiento['TIEMPO'] >= t]['DATO'].iloc[0] 
+                                   if len(grupo_enfriamiento[grupo_enfriamiento['TIEMPO'] >= t]) > 0 
+                                   else 450 for t in tiempos_gradientes]
+                ax1.scatter(tiempos_gradientes, gradientes_plot, 
+                           color=colores[idx], s=50, alpha=0.6, marker='v')
+        
+        # Gráfico 2: Gradientes en el tiempo (Curvado y E1)
+        for tabla, datos in resultados_enfriamiento.items():
+            if ('Curv' in tabla or 'E1' in tabla) and datos['gradientes_5min']:
+                tiempos = [g['tiempo_inicio'] + pd.Timedelta(minutes=2.5) for g in datos['gradientes_5min']]
+                gradientes = [g['gradiente_C_min'] for g in datos['gradientes_5min']]
+                
+                ax2.plot(tiempos, gradientes, marker='o', linewidth=2,
+                        label=tabla[:30], markersize=6)
+                ax2.axhline(y=0, color='red', linestyle='--', alpha=0.5, linewidth=1)
+        
+        # Configurar ejes
+        ax1.set_xlabel('Tiempo', fontsize=12)
+        ax1.set_ylabel('Temperatura (°C)', fontsize=12)
+        ax1.set_title('Temperatura > 450°C - Fase de Enfriamiento', fontsize=13)
+        ax1.axhline(y=450, color='red', linestyle='--', alpha=0.7, linewidth=2, label='Límite 450°C')
+        ax1.grid(True, alpha=0.3)
+        ax1.legend(loc='upper right', fontsize=9)
+        
+        ax2.set_xlabel('Tiempo', fontsize=12)
+        ax2.set_ylabel('Gradiente (°C/min)', fontsize=12)
+        ax2.set_title('Gradientes de Enfriamiento cada 5 min (Curvado y E1)', fontsize=13)
+        ax2.grid(True, alpha=0.3)
+        ax2.legend(loc='upper right', fontsize=9)
+        
+        plt.tight_layout()
+
+        # Preparar datos para gráfico interactivo
+        series_data = []
+        for tabla in df['tabla'].unique():
+            grupo = df[df['tabla'] == tabla].copy()
+            grupo_enfriamiento = grupo[grupo['DATO'] > 450].copy()
+            
+            if grupo_enfriamiento.empty:
+                continue
+                
+            grupo_enfriamiento['TIEMPO'] = pd.to_datetime(grupo_enfriamiento['TIEMPO'])
+            grupo_enfriamiento = grupo_enfriamiento.sort_values('TIEMPO').reset_index(drop=True)
+            
+            tiempos_iso = grupo_enfriamiento['TIEMPO'].dt.strftime('%Y-%m-%dT%H:%M:%S').tolist()
+            valores = grupo_enfriamiento['DATO'].tolist()
+            
+            series_data.append({
+                'name': tabla,
+                'x': tiempos_iso,
+                'y': valores,
+                'type': 'scatter',
+                'mode': 'lines',
+                'line': {'width': 2}
+            })
+        
+        return resultados_enfriamiento, fig, series_data
+
+
+# Singleton
+_thermal_service: Optional[ThermalAnalysisService] = None
+
+def get_thermal_service() -> ThermalAnalysisService:
+    """Obtiene instancia singleton"""
+    global _thermal_service
+    if _thermal_service is None:
+        _thermal_service = ThermalAnalysisService()
+    return _thermal_service

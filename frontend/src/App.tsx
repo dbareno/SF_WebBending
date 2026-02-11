@@ -1,0 +1,35 @@
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import Layout from './components/Layout'
+import Dashboard from './pages/Dashboard'
+import Production from './pages/Production'
+import Furnace from './pages/Furnace'
+import ProcessControl from './pages/ProcessControl'
+import Cooling from './pages/Cooling'
+import Auditor from './pages/Auditor'
+import ConsultaSAP from './pages/ConsultaSAP'
+import PowerBI from './pages/PowerBI'
+import Buffer from './pages/Buffer'
+
+function App() {
+    return (
+        <BrowserRouter>
+            <Routes>
+                <Route path="/" element={<Layout />}>
+                    <Route index element={<Navigate to="/dashboard" replace />} />
+                    <Route path="dashboard" element={<Dashboard />} />
+                    <Route path="production" element={<Production />} />
+                    <Route path="furnace" element={<Furnace />} />
+                    <Route path="process-control" element={<ProcessControl />} />
+                    <Route path="cooling" element={<Cooling />} />
+                    <Route path="auditor" element={<Auditor />} />
+                    <Route path="sap" element={<ConsultaSAP />} />
+                    <Route path="powerbi" element={<PowerBI />} />
+                    <Route path="buffer" element={<Buffer />} />
+                    <Route path="*" element={<Navigate to="/dashboard" replace />} />
+                </Route>
+            </Routes>
+        </BrowserRouter>
+    )
+}
+
+export default App
