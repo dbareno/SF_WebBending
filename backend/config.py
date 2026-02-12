@@ -45,13 +45,24 @@ class SQLServerConfig(BaseSettings):
         encoded_user = quote_plus(self.USER)
         
         # Driver con espacios reemplazados por '+'
-        driver_encoded = self.DRIVER.replace(' ', '+')
+        actual_driver = self.DRIVER
+        # En Linux (Docker), 'SQL Server' no existe, debe ser 'ODBC Driver 18 for SQL Server'
+        import platform
+        if actual_driver == 'SQL Server' and platform.system() != 'Windows':
+            actual_driver = 'ODBC Driver 18 for SQL Server'
+            
+        driver_encoded = actual_driver.replace(' ', '+')
         
+        # Detectar si es Azure para forzar Encrypt=yes
+        encrypt_val = "no"
+        if "database.windows.net" in self.SERVER.lower():
+            encrypt_val = "yes"
+            
         return (
             f"mssql+pyodbc://{encoded_user}:{encoded_password}@{self.SERVER}/"
             f"{self.DB}?driver={driver_encoded}"
             "&TrustServerCertificate=yes"
-            "&Encrypt=no"
+            f"&Encrypt={encrypt_val}"
             "&Connection+Timeout=30"
         )
 
