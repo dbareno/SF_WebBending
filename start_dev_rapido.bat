@@ -14,18 +14,20 @@ echo ========================================================================
 echo.
 
 REM Ruta al entorno virtual
-REM set VENV=C:\Users\PC\AgenteSmartBending
-set VENV=C:\Users\jcmartinez\AgenteSmartbending
+set VENV=C:\Users\smartapps\AppData\Local\anaconda3\envs\WebSmartBending
+
+REM Obtener la ruta del directorio del proyecto
+set PROJECT_DIR=%~dp0
 
 REM Iniciar backend en nueva ventana usando el python del venv
 start "SmartBending Backend" cmd /k ^
-"%VENV%\Scripts\python.exe -m uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000"
+"cd /d %PROJECT_DIR% && %VENV%\python.exe -m uvicorn backend.main:app --reload --host 0.0.0.0 --port 8200"
 
 REM Esperar 3 segundos
 timeout /t 3 /nobreak >nul
 
 REM Iniciar frontend en nueva ventana
-start "SmartBending Frontend" cmd /k "cd frontend && npm run dev"
+start "SmartBending Frontend" cmd /k "cd /d %PROJECT_DIR%\frontend && npm install && npm run dev"
 
 echo.
 echo ========================================================================
@@ -33,9 +35,9 @@ echo   Servicios iniciados!
 echo ========================================================================
 echo.
 echo URLs de acceso:
-echo   - Frontend:  http://localhost:5173
-echo   - Backend:   http://localhost:8000
-echo   - API Docs:  http://localhost:8000/docs
+echo   - Frontend:  http://192.168.2.112:5273
+echo   - Backend:   http://192.168.2.112:8200
+echo   - API Docs:  http://192.168.2.112:8200/docs
 echo.
 echo Para detener los servicios, cierra las ventanas de terminal.
 echo.

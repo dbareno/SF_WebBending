@@ -68,13 +68,24 @@ echo ========================================================================
 echo.
 
 REM Iniciar backend en nueva ventana
-start "SmartBending Backend" cmd /k "python -m uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000"
+REM Cargar variables desde .env (si existen)
+if exist ".env" (
+    for /f "usebackq tokens=1* delims==" %%a in (".env") do (
+        if /I "%%a"=="BACKEND_PORT" set "BACKEND_PORT=%%b"
+        if /I "%%a"=="VITE_PORT" set "VITE_PORT=%%b"
+    )
+)
+
+if "%BACKEND_PORT%"=="" set "BACKEND_PORT=8200"
+if "%VITE_PORT%"=="" set "VITE_PORT=5273"
+
+start "SmartBending Backend" cmd /k "python -m uvicorn backend.main:app --reload --host 0.0.0.0 --port %BACKEND_PORT%"
 
 REM Esperar 3 segundos
 timeout /t 3 /nobreak >nul
 
-REM Iniciar frontend en nueva ventana
-start "SmartBending Frontend" cmd /k "cd frontend && npm run dev"
+REM Iniciar frontend en nueva ventana (usa VITE_PORT si está definido)
+start "SmartBending Frontend" cmd /k "cd frontend && set VITE_PORT=%VITE_PORT% && npm run dev"
 
 echo.
 echo ========================================================================
@@ -82,9 +93,9 @@ echo   Servicios iniciados!
 echo ========================================================================
 echo.
 echo URLs de acceso:
-echo   - Frontend:  http://localhost:5173
-echo   - Backend:   http://localhost:8000
-echo   - API Docs:  http://localhost:8000/docs
+echo   - Frontend:  http://localhost:%VITE_PORT%
+echo   - Backend:   http://localhost:%BACKEND_PORT%
+echo   - API Docs:  http://localhost:%BACKEND_PORT%/docs
 echo.
 echo Para detener los servicios, cierra las ventanas de terminal.
 echo.

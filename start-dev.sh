@@ -71,21 +71,32 @@ echo "🚀 Iniciando servicios..."
 echo ""
 
 # Abrir terminales para backend y frontend
+## Cargar .env si existe (exporta variables)
+if [ -f .env ]; then
+    set -a
+    # shellcheck disable=SC1091
+    . .env
+    set +a
+fi
+
+BACKEND_PORT=${BACKEND_PORT:-8200}
+VITE_PORT=${VITE_PORT:-5273}
+
 if [ "$OS" = "Windows_NT" ]; then
     # Windows
-    start cmd /k "cd backend && python -m uvicorn main:app --reload --host 0.0.0.0 --port 8000"
-    start cmd /k "cd frontend && npm run dev"
+    start cmd /k "cd backend && python -m uvicorn main:app --reload --host 0.0.0.0 --port ${BACKEND_PORT}"
+    start cmd /k "cd frontend && set VITE_PORT=${VITE_PORT} && npm run dev"
 else
     # Linux/Mac
-    gnome-terminal -- bash -c "cd backend && python -m uvicorn main:app --reload --host 0.0.0.0 --port 8000; exec bash"
-    gnome-terminal -- bash -c "cd frontend && npm run dev; exec bash"
+    gnome-terminal -- bash -c "cd backend && python -m uvicorn main:app --reload --host 0.0.0.0 --port ${BACKEND_PORT}; exec bash"
+    gnome-terminal -- bash -c "cd frontend && VITE_PORT=${VITE_PORT} npm run dev; exec bash"
 fi
 
 echo "✅ Servicios iniciados!"
 echo ""
 echo "📍 URLs de acceso:"
-echo "   - Frontend:  http://localhost:5173"
-echo "   - Backend:   http://localhost:8000"
-echo "   - API Docs:  http://localhost:8000/docs"
+echo "   - Frontend:  http://localhost:${VITE_PORT}"
+echo "   - Backend:   http://localhost:${BACKEND_PORT}"
+echo "   - API Docs:  http://localhost:${BACKEND_PORT}/docs"
 echo ""
 echo "Para detener los servicios, cierra las ventanas de terminal."
