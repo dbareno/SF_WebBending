@@ -91,9 +91,15 @@ class DatabaseConnector:
             
         cred = self.credenciales[db_type]
         
+        # Ajustar driver según la plataforma (en Linux/Docker 'SQL Server' no existe)
+        driver = cred['DRIVER']
+        import platform
+        if platform.system() != 'Windows' and driver == 'SQL Server':
+            driver = 'ODBC Driver 18 for SQL Server'
+
         # Construir cadena de conexión
         conn_str = (
-            f"Driver={cred['DRIVER']};"
+            f"Driver={{{driver}}};"
             f"Server={cred['SERVER']};"
             f"Database={cred['DB']};"
             f"UID={cred['USER']};"
