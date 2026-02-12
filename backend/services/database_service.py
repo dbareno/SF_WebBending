@@ -33,17 +33,7 @@ class DatabaseService:
         config_key = f"{config.SERVER}_{config.DB}"
         
         if config_key not in self._engines:
-            connection_url = URL.create(
-                "mssql+pyodbc",
-                username=config.USER,
-                password=config.PASSWORD,
-                host=config.SERVER,
-                database=config.DB,
-                query={
-                    "driver": config.DRIVER,
-                    "TrustServerCertificate": "yes"
-                }
-            )
+            connection_url = config.connection_string
             
             self._engines[config_key] = create_engine(
                 connection_url,
