@@ -15,7 +15,11 @@ ARG VITE_WS_URL
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 ENV VITE_WS_URL=$VITE_WS_URL
 
-RUN npm run build
+# Aumentar límite de memoria para evitar errores de OOM durante el build
+ENV NODE_OPTIONS="--max-old-space-size=2048"
+
+# Ejecutamos vite build directamente saltándonos tsc (Type Check) para ahorrar memoria y tiempo
+RUN npx vite build
 
 # Production stage
 FROM nginx:stable-alpine as production-stage

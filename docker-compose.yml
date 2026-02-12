@@ -1,7 +1,4 @@
-version: '3.8'
-
 services:
-  # Backend FastAPI
   backend:
     build:
       context: .
@@ -15,11 +12,15 @@ services:
     env_file:
       - .env
     volumes:
+      # Asegúrate de que estas rutas no sean compartidas físicamente con el otro proyecto
       - ./backend:/app/backend
-      - ./logs:/app/logs
+      - ./logs_smart:/app/logs # <--- Cámbiale el nombre a la carpeta de logs local
       - ./models:/app/models
     networks:
       - smartbending-network
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
     restart: unless-stopped
     depends_on:
       - sqlserver
@@ -30,7 +31,6 @@ services:
       retries: 3
       start_period: 40s
 
-  # Frontend React (Nginx)
   frontend:
     build:
       context: ./frontend
@@ -47,18 +47,17 @@ services:
     depends_on:
       - backend
 
-  # SQL Server (Opcional - para desarrollo)
   sqlserver:
-    image: mcr.microsoft.com/mssql/server:2019-latest
+    image: mcr.microsoft.com/mssql/server:2019-CU28-ubuntu-20.04
     container_name: smartbending-sqlserver
     environment:
       - ACCEPT_EULA=Y
       - SA_PASSWORD=YourStrong!Passw0rd
       - MSSQL_PID=Express
     ports:
-      - "1433:1433"
+      - "1434:1433"
     volumes:
-      - sqlserver-data:/var/opt/mssql
+      - smartbending-sql-data:/var/opt/mssql # <--- Volumen con nombre único
     networks:
       - smartbending-network
     restart: unless-stopped
@@ -68,4 +67,4 @@ networks:
     driver: bridge
 
 volumes:
-  sqlserver-data:
+  smartbending-sql-data: # <--- Nombre de volumen único
