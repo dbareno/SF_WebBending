@@ -107,6 +107,8 @@ async def search_sap(request: SearchRequest):
         )
 
 
+from backend.utils.json_utils import df_to_json_ready_dict
+
 @router.get("/calendar/{zfer}", response_model=CalendarResponse)
 async def get_calendar(zfer: int):
     """
@@ -124,15 +126,8 @@ async def get_calendar(zfer: int):
         app = get_factory_app()
         df_calendar = app.get_calendar_summary(zfer)
         
-        # Convertir a lista de diccionarios
-        calendar_data = []
-        if not df_calendar.empty:
-            df_copy = df_calendar.copy()
-            # Convertir timestamps
-            for col in df_copy.columns:
-                if pd.api.types.is_datetime64_any_dtype(df_copy[col]):
-                    df_copy[col] = df_copy[col].astype(str)
-            calendar_data = df_copy.to_dict(orient='records')
+        # Convertir a lista de diccionarios JSON-ready
+        calendar_data = df_to_json_ready_dict(df_calendar)
         
         message = None
         if not calendar_data:
