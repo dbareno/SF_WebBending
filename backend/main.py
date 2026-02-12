@@ -87,16 +87,16 @@ async def health_check():
 # ========== API ROUTERS ==========
 
 from backend.api.routers import furnace
-app.include_router(furnace.router, prefix="/api/furnace", tags=["Furnace Control"])
+app.include_router(furnace.router, prefix=f"{settings.API_PREFIX}/furnace", tags=["Furnace Control"])
 
 from backend.api.routers import sap_query
-app.include_router(sap_query.router, prefix="/api/sap", tags=["SAP Query"])
+app.include_router(sap_query.router, prefix=f"{settings.API_PREFIX}/sap", tags=["SAP Query"])
 
 from backend.api.routers import buffer
-app.include_router(buffer.router, prefix="/api/buffer", tags=["Buffer Management"])
+app.include_router(buffer.router, prefix=f"{settings.API_PREFIX}/buffer", tags=["Buffer Management"])
 
 from backend.api.routers import stalled_pieces
-app.include_router(stalled_pieces.router, prefix="/api/stalled-pieces", tags=["Stalled Pieces"])
+app.include_router(stalled_pieces.router, prefix=f"{settings.API_PREFIX}/stalled-pieces", tags=["Stalled Pieces"])
 # app.include_router(vision.router, prefix="/api/vision", tags=["Vision System"])
 # app.include_router(analytics.router, prefix="/api/analytics", tags=["Analytics"])
 
@@ -131,7 +131,7 @@ class ConnectionManager:
 manager = ConnectionManager()
 
 
-@app.websocket("/ws")
+@app.websocket(settings.WEBSOCKET_PATH)
 async def websocket_endpoint(websocket: WebSocket):
     """WebSocket endpoint para actualizaciones en tiempo real"""
     await manager.connect(websocket)
@@ -150,7 +150,7 @@ async def websocket_endpoint(websocket: WebSocket):
 
 if __name__ == "__main__":
     uvicorn.run(
-        "main:app",
+        app,
         host=settings.BACKEND_HOST,
         port=settings.BACKEND_PORT,
         reload=settings.BACKEND_RELOAD,

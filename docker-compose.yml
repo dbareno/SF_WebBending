@@ -8,10 +8,10 @@ services:
       dockerfile: Dockerfile.backend
     container_name: smartbending-backend
     ports:
-      - "8000:8000"
+      - "8200:8200"
     environment:
       - BACKEND_HOST=0.0.0.0
-      - BACKEND_PORT=8000
+      - BACKEND_PORT=8200
     env_file:
       - .env
     volumes:
@@ -24,7 +24,7 @@ services:
     depends_on:
       - sqlserver
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      test: [ "CMD", "curl", "-f", "http://localhost:8200/health" ]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -35,9 +35,12 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        - VITE_API_BASE_URL=http://192.168.2.112:8200
+        - VITE_WS_URL=ws://192.168.2.112:8200
     container_name: smartbending-frontend
     ports:
-      - "3000:80"
+      - "80:80"
     networks:
       - smartbending-network
     restart: unless-stopped

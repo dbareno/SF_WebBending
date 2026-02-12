@@ -12,7 +12,8 @@ RUN apt-get update && apt-get install -y \
     && curl https://packages.microsoft.com/keys/microsoft.asc | apt-key add - \
     && curl https://packages.microsoft.com/config/debian/11/prod.list > /etc/apt/sources.list.d/mssql-release.list \
     && apt-get update \
-    && ACCEPT_EULA=Y apt-get install -y msodbcsql17 \
+    && ACCEPT_EULA=Y apt-get install -y msodbcsql18 \
+    && apt-get install -y libgomp1 \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
@@ -23,6 +24,7 @@ COPY backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Copiar código
+# Aseguramos que se copian las utilidades y el paquete completo
 COPY backend/ /app/backend/
 COPY .env* /app/
 
@@ -33,12 +35,12 @@ RUN mkdir -p /app/logs /app/models
 RUN useradd -m -u 1000 appuser && chown -R appuser:appuser /app
 USER appuser
 
-# Exponer puerto
-EXPOSE 8000
+# Exponer puerto (por defecto 8200 para este proyecto)
+EXPOSE 8200
 
-# Health check
+# Health check usando curl (instalado arriba)
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD python -c "import requests; requests.get('http://localhost:8000/health')"
+    CMD curl -f http://localhost:8200/health || exit 1
 
 # Comando de inicio
-CMD ["python", "-m", "uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["python", "-m", "uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8200"]

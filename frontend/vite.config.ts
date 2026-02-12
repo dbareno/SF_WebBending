@@ -14,15 +14,15 @@ export default defineConfig(({ mode }) => {
       },
     },
     server: {
-      port: parseInt(env.VITE_PORT || '5173'),
+      port: parseInt(env.VITE_PORT || '5273'),
       host: '0.0.0.0',  // Escucha en todas las interfaces de red
       proxy: {
         '/api': {
-          target: env.VITE_API_BASE_URL || 'http://localhost:8000',
+          target: env.VITE_API_BASE_URL || 'http://localhost:8200',
           changeOrigin: true,
         },
         '/ws': {
-          target: env.VITE_WS_URL || 'ws://localhost:8000',
+          target: env.VITE_WS_URL || 'ws://localhost:8200',
           ws: true,
         },
       },
