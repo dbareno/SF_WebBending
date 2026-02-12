@@ -123,7 +123,7 @@ class StalledPiecesService:
             }
 
             # Final safety audit for any hidden NaNs/Infs that escaped
-            import json
+            import math
             def ensure_serializable(obj):
                 if isinstance(obj, dict):
                     return {k: ensure_serializable(v) for k, v in obj.items()}
@@ -134,7 +134,6 @@ class StalledPiecesService:
                         return None
                 return obj
 
-            import math
             return ensure_serializable(final_result)
 
         except Exception as e:
