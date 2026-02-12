@@ -14,6 +14,8 @@ from backend.config import db_configs
 from backend.utils.logger import api_logger
 
 
+from backend.utils.json_utils import df_to_json_ready_dict, clean_float_for_json
+
 class StalledPiecesService:
     def __init__(self):
         self.db_service = DatabaseService()
@@ -80,7 +82,7 @@ class StalledPiecesService:
                     by=['ColorTOC', 'Horas'], 
                     ascending=[True, False]
                 )
-                furnaces_data = df_furnaces.to_dict(orient='records')
+                furnaces_data = df_to_json_ready_dict(df_furnaces)
 
             # Process empalme data
             empalme_data = []
@@ -96,28 +98,44 @@ class StalledPiecesService:
                     by=['ColorTOC', 'Horas'], 
                     ascending=[True, False]
                 )
-                empalme_data = df_empalme.to_dict(orient='records')
+                empalme_data = df_to_json_ready_dict(df_empalme)
 
             # Calculate statistics
             stats = {
                 'furnaces': {
                     'total': len(df_furnaces) if not df_furnaces.empty else 0,
                     'critical': len(df_furnaces[df_furnaces['ColorTOC'].isin(['Rojo', 'Negro'])]) if not df_furnaces.empty else 0,
-                    'avg_hours': float(df_furnaces['Horas'].mean()) if not df_furnaces.empty else 0
+                    'avg_hours': clean_float_for_json(df_furnaces['Horas'].mean()) if not df_furnaces.empty else 0
                 },
                 'empalme': {
                     'total': len(df_empalme) if not df_empalme.empty else 0,
                     'critical': len(df_empalme[df_empalme['ColorTOC'].isin(['Rojo', 'Negro'])]) if not df_empalme.empty else 0,
-                    'avg_hours': float(df_empalme['Horas'].mean()) if not df_empalme.empty else 0
+                    'avg_hours': clean_float_for_json(df_empalme['Horas'].mean()) if not df_empalme.empty else 0
                 }
             }
 
-            return {
+            # Prepare final result
+            final_result = {
                 'success': True,
                 'furnaces': furnaces_data,
                 'empalme': empalme_data,
                 'stats': stats
             }
+
+            # Final safety audit for any hidden NaNs/Infs that escaped
+            import json
+            def ensure_serializable(obj):
+                if isinstance(obj, dict):
+                    return {k: ensure_serializable(v) for k, v in obj.items()}
+                elif isinstance(obj, list):
+                    return [ensure_serializable(v) for v in obj]
+                elif isinstance(obj, float):
+                    if math.isnan(obj) or math.isinf(obj):
+                        return None
+                return obj
+
+            import math
+            return ensure_serializable(final_result)
 
         except Exception as e:
             self.logger.error(f"Error in stalled pieces analysis: {str(e)}")

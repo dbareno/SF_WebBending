@@ -516,6 +516,8 @@ class FactorySearchApp:
         return self.data_manager.get_calendar_by_zfer(zfer)
 
 
+from backend.utils.json_utils import df_to_json_ready_dict
+
 def get_search_results_dict(resultado: SearchResult) -> Dict[str, Any]:
     """
     Retorna un diccionario con los DataFrames de resultados de búsqueda
@@ -531,14 +533,7 @@ def get_search_results_dict(resultado: SearchResult) -> Dict[str, Any]:
 
     # Función auxiliar para convertir DataFrame a dict
     def df_to_dict(df: pd.DataFrame) -> list:
-        if df.empty:
-            return []
-        # Convertir timestamps y otros tipos especiales
-        df_copy = df.copy()
-        for col in df_copy.columns:
-            if pd.api.types.is_datetime64_any_dtype(df_copy[col]):
-                df_copy[col] = df_copy[col].astype(str)
-        return df_copy.to_dict(orient='records')
+        return df_to_json_ready_dict(df)
 
     # DataFrame principal
     if not resultado.df_main.empty:
