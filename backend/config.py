@@ -88,12 +88,15 @@ class Settings(BaseSettings):
     
     # ========== SERVER ==========
     BACKEND_HOST: str = "0.0.0.0"
-    BACKEND_PORT: int = 8000
+    BACKEND_PORT: int = 8200
     BACKEND_RELOAD: bool = True
     LOG_LEVEL: str = "INFO"
     
     # ========== CORS ==========
     CORS_ORIGINS: str
+    # ========== API / WEBSOCKET PATHS ==========
+    API_PREFIX: str = "/api"
+    WEBSOCKET_PATH: str = "/ws"
     
     @property
     def cors_origins_list(self) -> List[str]:
@@ -113,7 +116,12 @@ class Settings(BaseSettings):
     ALERT_TEMP_DEVIATION: float = 10.0
     
     class Config:
-        env_file = ".env"
+        # Prefer the repository root .env (if present) so global project
+        # environment variables (like BACKEND_PORT set in ./ .env) are
+        # respected when starting from the repo root or via helper scripts.
+        root_env = Path(__file__).resolve().parents[1] / ".env"
+        backend_env = Path(__file__).resolve().parent / ".env"
+        env_file = str(root_env if root_env.exists() else backend_env)
         env_file_encoding = "utf-8"
         case_sensitive = True
         extra = "ignore"
