@@ -68,6 +68,8 @@ export default function Buffer() {
         'Amarillo': '#eab308',
         'Verde': '#22c55e',
         'Azul': '#3b82f6',
+        'Cian': '#06b6d4',
+        'X5': '#6366f1',
         'Gris': '#9ca3af'
     }
 
@@ -368,6 +370,8 @@ export default function Buffer() {
                                                     if (colorVal === 'Amarillo') badgeClass = 'bg-yellow-100 text-yellow-800 border border-yellow-200'
                                                     if (colorVal === 'Verde') badgeClass = 'bg-green-100 text-green-800 border border-green-200'
                                                     if (colorVal === 'Azul') badgeClass = 'bg-blue-100 text-blue-800 border border-blue-200'
+                                                    if (colorVal === 'Cian') badgeClass = 'bg-cyan-100 text-cyan-800 border border-cyan-200'
+                                                    if (colorVal === 'X5') badgeClass = 'bg-indigo-100 text-indigo-800 border border-indigo-200'
 
                                                     return (
                                                         <td key={key} className="px-3 py-2">

@@ -1,4 +1,3 @@
-import React from 'react';
 import Plot from 'react-plotly.js';
 
 interface ThermalCycleChartProps {
@@ -25,12 +24,12 @@ export default function ThermalCycleChart({ data, title }: ThermalCycleChartProp
                     xaxis: {
                         gridcolor: '#374151',
                         zerolinecolor: '#374151',
-                        title: 'Tiempo'
+                        title: { text: 'Tiempo' }
                     },
                     yaxis: {
                         gridcolor: '#374151',
                         zerolinecolor: '#374151',
-                        title: 'Temperatura (°C)'
+                        title: { text: 'Temperatura (°C)' }
                     },
                     legend: {
                         orientation: 'h',

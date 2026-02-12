@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
     Activity,
     TrendingUp,
@@ -12,7 +12,7 @@ import {
 import { motion } from 'framer-motion'
 
 export default function Dashboard() {
-    const [stats, setStats] = useState({
+    const [stats] = useState({
         production: { current: 145, target: 200, unit: 'pzas/día' },
         efficiency: { value: 87.5, trend: '+5.2%' },
         alerts: { count: 3, severity: 'warning' },
