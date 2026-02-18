@@ -97,6 +97,9 @@ app.include_router(buffer.router, prefix=f"{settings.API_PREFIX}/buffer", tags=[
 
 from backend.api.routers import stalled_pieces
 app.include_router(stalled_pieces.router, prefix=f"{settings.API_PREFIX}/stalled-pieces", tags=["Stalled Pieces"])
+
+from backend.api.routers import spc
+app.include_router(spc.router, prefix=f"{settings.API_PREFIX}/spc", tags=["SPC Analysis"])
 # app.include_router(vision.router, prefix="/api/vision", tags=["Vision System"])
 # app.include_router(analytics.router, prefix="/api/analytics", tags=["Analytics"])
 

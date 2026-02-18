@@ -146,7 +146,7 @@ const FURNACES = [
     { id: '01-HCS03', name: 'Horno de Secado S3' }
 ]
 
-type AuditType = 'recipes' | 'cooling' | 'downtime' | 'stalled_pieces'
+type AuditType = 'recipes' | 'cooling' | 'downtime' | 'stalled_pieces' | 'spc_variables'
 
 export default function Auditor() {
     const [auditType, setAuditType] = useState<AuditType>('recipes')
@@ -160,6 +160,13 @@ export default function Auditor() {
     const [coolingResult, setCoolingResult] = useState<CoolingResult | null>(null)
     const [stalledPiecesResult, setStalledPiecesResult] = useState<StalledPiecesResult | null>(null)
     const [expandedSignals, setExpandedSignals] = useState<Record<string, boolean>>({})
+
+    // SPC Variables state
+    const [selectedTable, setSelectedTable] = useState('')
+    const [selectedColumn, setSelectedColumn] = useState('')
+    const [orderQuery, setOrderQuery] = useState('')
+    const [spcAnalysisResult, setSpcAnalysisResult] = useState<any>(null)
+    const [spcOrderResult, setSpcOrderResult] = useState<any>(null)
 
     // Estadísticas del día actual
     const [dashboardStats] = useState<DashboardStats>({
@@ -381,6 +388,15 @@ export default function Auditor() {
                         }`}
                 >
                     Piezas Quietas
+                </button>
+                <button
+                    onClick={() => setAuditType('spc_variables')}
+                    className={`pb-3 px-1 border-b-2 transition-all ${auditType === 'spc_variables'
+                        ? 'border-[hsl(var(--color-primary))] text-[hsl(var(--color-primary))] font-medium'
+                        : 'border-transparent text-[hsl(var(--color-text-muted))] hover:text-[hsl(var(--color-text))]'
+                        }`}
+                >
+                    Variables SALH
                 </button>
             </div>
 
@@ -1315,6 +1331,461 @@ export default function Auditor() {
                                     </p>
                                 </div>
                             )}
+                        </motion.div>
+                    )}
+                </>
+            )}
+
+            {/* Interfaz de Variables SALH (SPC) */}
+            {auditType === 'spc_variables' && (
+                <>
+                    {/* Formulario de análisis SPC */}
+                    <div className="card p-6">
+                        <h2 className="text-xl font-semibold mb-6">Control Estadístico de Procesos (SPC)</h2>
+
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                            {/* Selector de Tabla */}
+                            <div>
+                                <label className="block text-sm font-medium mb-2">Tabla de Análisis</label>
+                                <select
+                                    value={selectedTable}
+                                    onChange={(e) => {
+                                        setSelectedTable(e.target.value)
+                                        setSelectedColumn('')
+                                        setSpcAnalysisResult(null)
+                                    }}
+                                    className="w-full px-4 py-2 rounded-lg border border-[hsl(var(--color-border))] bg-[hsl(var(--color-bg-secondary))] focus:outline-none focus:ring-2 focus:ring-[hsl(var(--color-primary))]"
+                                >
+                                    <option value="">Seleccionar tabla...</option>
+                                    <option value="agua">SF_Pruebas_Agua</option>
+                                    <option value="gasp">SF_Esfuerzos_GASP</option>
+                                    <option value="curvbomb">AppLiberacionSalidaHornos</option>
+                                </select>
+                            </div>
+
+                            {/* Selector de Columna */}
+                            <div>
+                                <label className="block text-sm font-medium mb-2">Columna/Zona</label>
+                                <select
+                                    value={selectedColumn}
+                                    onChange={(e) => setSelectedColumn(e.target.value)}
+                                    disabled={!selectedTable}
+                                    className="w-full px-4 py-2 rounded-lg border border-[hsl(var(--color-border))] bg-[hsl(var(--color-bg-secondary))] focus:outline-none focus:ring-2 focus:ring-[hsl(var(--color-primary))] disabled:opacity-50"
+                                >
+                                    <option value="">Seleccionar columna...</option>
+                                    {selectedTable && <option value="Todas">📊 Todas (Análisis Combinado)</option>}
+                                    {selectedTable === 'agua' && ['Zona_1', 'Zona_2', 'Zona_3', 'Zona_4', 'Zona_5', 'Zona_6', 'Zona_7', 'Zona_8'].map(col => (
+                                        <option key={col} value={col}>{col}</option>
+                                    ))}
+                                    {selectedTable === 'gasp' && ['Zona_A', 'Zona_B', 'Zona_C', 'Zona_D', 'Zona_E', 'Zona_F', 'Zona_G', 'Zona_H', 'Zona_Extra', 'Zona_I'].map(col => (
+                                        <option key={col} value={col}>{col}</option>
+                                    ))}
+                                    {selectedTable === 'curvbomb' && ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T'].map(col => (
+                                        <option key={col} value={col}>{col}</option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            {/* Botón de Análisis */}
+                            <div className="flex items-end">
+                                <button
+                                    onClick={async () => {
+                                        if (!selectedTable || !selectedColumn) {
+                                            alert('Selecciona tabla y columna')
+                                            return
+                                        }
+                                        setLoading(true)
+                                        setSpcAnalysisResult(null)
+                                        try {
+                                            const response = await api.post('/spc/analyze', {
+                                                tabla: selectedTable,
+                                                columna: selectedColumn
+                                            })
+                                            setSpcAnalysisResult(response.data)
+                                        } catch (error: any) {
+                                            alert('Error: ' + (error.response?.data?.detail || error.message))
+                                        } finally {
+                                            setLoading(false)
+                                        }
+                                    }}
+                                    disabled={loading || !selectedTable || !selectedColumn}
+                                    className="btn btn-primary w-full flex items-center justify-center gap-2"
+                                >
+                                    {loading ? (
+                                        <>
+                                            <Loader2 className="w-4 h-4 animate-spin" />
+                                            Analizando...
+                                        </>
+                                    ) : (
+                                        <>
+                                            <ClipboardCheck className="w-4 h-4" />
+                                            Analizar
+                                        </>
+                                    )}
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Consulta por Orden */}
+                        <div className="border-t border-[hsl(var(--color-border))] pt-6 mt-6">
+                            <h3 className="text-lg font-semibold mb-4">Consulta por Orden/OP</h3>
+                            <div className="flex gap-4">
+                                <input
+                                    type="text"
+                                    value={orderQuery}
+                                    onChange={(e) => setOrderQuery(e.target.value)}
+                                    placeholder="Ingrese número de orden..."
+                                    className="flex-1 px-4 py-2 rounded-lg border border-[hsl(var(--color-border))] bg-[hsl(var(--color-bg-secondary))] focus:outline-none focus:ring-2 focus:ring-[hsl(var(--color-primary))]"
+                                />
+                                <button
+                                    onClick={async () => {
+                                        if (!orderQuery.trim()) {
+                                            alert('Ingrese un número de orden')
+                                            return
+                                        }
+                                        setLoading(true)
+                                        setSpcOrderResult(null)
+                                        try {
+                                            const response = await api.post('/spc/query-order', {
+                                                numero_orden: orderQuery
+                                            })
+                                            setSpcOrderResult(response.data)
+                                        } catch (error: any) {
+                                            alert('Error: ' + (error.response?.data?.detail || error.message))
+                                        } finally {
+                                            setLoading(false)
+                                        }
+                                    }}
+                                    disabled={loading}
+                                    className="btn btn-secondary flex items-center gap-2"
+                                >
+                                    {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ClipboardCheck className="w-4 h-4" />}
+                                    Consultar
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Resultados de Análisis SPC */}
+                    {spcAnalysisResult && spcAnalysisResult.success && (
+                        <motion.div
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            className="space-y-6"
+                        >
+                            {/* Estadísticos Descriptivos */}
+                            <div className="card p-6">
+                                <h2 className="text-xl font-semibold mb-4">📊 Estadísticos Descriptivos - {spcAnalysisResult.columna}</h2>
+                                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+                                    <div className="bg-[hsl(var(--color-bg-tertiary))] rounded-lg p-4">
+                                        <p className="text-xs text-[hsl(var(--color-text-muted))] mb-1">Registros</p>
+                                        <p className="text-xl font-bold">{spcAnalysisResult.limites_estadisticos.count}</p>
+                                    </div>
+                                    <div className="bg-[hsl(var(--color-bg-tertiary))] rounded-lg p-4">
+                                        <p className="text-xs text-[hsl(var(--color-text-muted))] mb-1">Media</p>
+                                        <p className="text-xl font-bold">{spcAnalysisResult.limites_estadisticos.media?.toFixed(4)}</p>
+                                    </div>
+                                    <div className="bg-[hsl(var(--color-bg-tertiary))] rounded-lg p-4">
+                                        <p className="text-xs text-[hsl(var(--color-text-muted))] mb-1">Mediana</p>
+                                        <p className="text-xl font-bold">{spcAnalysisResult.limites_estadisticos.mediana?.toFixed(4)}</p>
+                                    </div>
+                                    <div className="bg-[hsl(var(--color-bg-tertiary))] rounded-lg p-4">
+                                        <p className="text-xs text-[hsl(var(--color-text-muted))] mb-1">Desv. Est.</p>
+                                        <p className="text-xl font-bold">{spcAnalysisResult.limites_estadisticos.desv_est?.toFixed(4)}</p>
+                                    </div>
+                                    <div className="bg-[hsl(var(--color-bg-tertiary))] rounded-lg p-4">
+                                        <p className="text-xs text-[hsl(var(--color-text-muted))] mb-1">Mínimo</p>
+                                        <p className="text-xl font-bold">{spcAnalysisResult.limites_estadisticos.min?.toFixed(4)}</p>
+                                    </div>
+                                    <div className="bg-[hsl(var(--color-bg-tertiary))] rounded-lg p-4">
+                                        <p className="text-xs text-[hsl(var(--color-text-muted))] mb-1">Máximo</p>
+                                        <p className="text-xl font-bold">{spcAnalysisResult.limites_estadisticos.max?.toFixed(4)}</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Límites de Control */}
+                            <div className="card p-6">
+                                <h2 className="text-xl font-semibold mb-4">📈 Límites de Control</h2>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    {/* Límites Estadísticos */}
+                                    <div className="bg-orange-500/10 border border-orange-500/20 rounded-lg p-6">
+                                        <h3 className="font-semibold mb-4 text-orange-400">Límites Estadísticos (I-MR Robusto)</h3>
+                                        <div className="space-y-2">
+                                            <div className="flex justify-between">
+                                                <span>LSC (Superior):</span>
+                                                <span className="font-bold">{spcAnalysisResult.limites_estadisticos.LSC?.toFixed(6)}</span>
+                                            </div>
+                                            <div className="flex justify-between">
+                                                <span>Línea Central:</span>
+                                                <span className="font-bold">{spcAnalysisResult.limites_estadisticos.mediana?.toFixed(6)}</span>
+                                            </div>
+                                            <div className="flex justify-between">
+                                                <span>LIC (Inferior):</span>
+                                                <span className="font-bold">{spcAnalysisResult.limites_estadisticos.LIC?.toFixed(6)}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Límites de Proceso */}
+                                    <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-6">
+                                        <h3 className="font-semibold mb-4 text-red-400">Límites de Especificación (Proceso)</h3>
+                                        <div className="space-y-2">
+                                            {spcAnalysisResult.limites_proceso.USL !== null && (
+                                                <div className="flex justify-between">
+                                                    <span>USL (Superior):</span>
+                                                    <span className="font-bold">{spcAnalysisResult.limites_proceso.USL?.toFixed(6)}</span>
+                                                </div>
+                                            )}
+                                            {spcAnalysisResult.limites_proceso.LSL !== null && (
+                                                <div className="flex justify-between">
+                                                    <span>LSL (Inferior):</span>
+                                                    <span className="font-bold">{spcAnalysisResult.limites_proceso.LSL?.toFixed(6)}</span>
+                                                </div>
+                                            )}
+                                            <div className="flex justify-between">
+                                                <span>Tipo:</span>
+                                                <span className="font-bold">{spcAnalysisResult.limites_proceso.tipo}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Resumen de Violaciones */}
+                            <div className="card p-6">
+                                <h2 className="text-xl font-semibold mb-4">⚠️ Alertas y Violaciones</h2>
+                                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                                    <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-4">
+                                        <p className="text-xs text-[hsl(var(--color-text-muted))] mb-1">Proceso Superior</p>
+                                        <p className="text-2xl font-bold text-red-400">{spcAnalysisResult.violaciones.proceso_superior.length}</p>
+                                    </div>
+                                    <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-4">
+                                        <p className="text-xs text-[hsl(var(--color-text-muted))] mb-1">Proceso Inferior</p>
+                                        <p className="text-2xl font-bold text-red-400">{spcAnalysisResult.violaciones.proceso_inferior.length}</p>
+                                    </div>
+                                    <div className="bg-orange-500/10 border border-orange-500/20 rounded-lg p-4">
+                                        <p className="text-xs text-[hsl(var(--color-text-muted))] mb-1">Estadístico Superior</p>
+                                        <p className="text-2xl font-bold text-orange-400">{spcAnalysisResult.violaciones.estadistico_superior.length}</p>
+                                    </div>
+                                    <div className="bg-orange-500/10 border border-orange-500/20 rounded-lg p-4">
+                                        <p className="text-xs text-[hsl(var(--color-text-muted))] mb-1">Estadístico Inferior</p>
+                                        <p className="text-2xl font-bold text-orange-400">{spcAnalysisResult.violaciones.estadistico_inferior.length}</p>
+                                    </div>
+                                </div>
+
+                                {spcAnalysisResult.total_violaciones === 0 ? (
+                                    <div className="text-center py-8">
+                                        <CheckCircle className="w-16 h-16 text-green-400 mx-auto mb-4" />
+                                        <p className="text-lg font-semibold">✓ Proceso bajo control</p>
+                                        <p className="text-sm text-[hsl(var(--color-text-muted))]">No se detectaron violaciones</p>
+                                    </div>
+                                ) : (
+                                    <div className="overflow-x-auto">
+                                        <table className="w-full text-sm">
+                                            <thead>
+                                                <tr className="border-b border-[hsl(var(--color-border))]">
+                                                    <th className="text-left p-3">Fecha/Hora</th>
+                                                    <th className="text-right p-3">Valor</th>
+                                                    <th className="text-right p-3">Límite</th>
+                                                    <th className="text-left p-3">Tipo</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {spcAnalysisResult.violaciones.todas.slice(0, 20).map((v: any, idx: number) => (
+                                                    <tr key={idx} className="border-b border-[hsl(var(--color-border))]/50 hover:bg-[hsl(var(--color-bg-tertiary))]">
+                                                        <td className="p-3">{new Date(v.fecha).toLocaleString()}</td>
+                                                        <td className="p-3 text-right font-bold text-red-400">{v.valor.toFixed(6)}</td>
+                                                        <td className="p-3 text-right">{v.limite.toFixed(6)}</td>
+                                                        <td className="p-3">{v.tipo}</td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                        {spcAnalysisResult.violaciones.todas.length > 20 && (
+                                            <p className="text-sm text-[hsl(var(--color-text-muted))] mt-2 text-center">
+                                                Mostrando 20 de {spcAnalysisResult.violaciones.todas.length} violaciones
+                                            </p>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Gráfico Interactivo */}
+                            {spcAnalysisResult.grafico_data && (
+                                <div className="card p-6">
+                                    <h2 className="text-xl font-semibold mb-4">📊 Gráfico de Control</h2>
+                                    <div className="bg-white rounded-lg p-4">
+                                        <Plot
+                                            data={spcAnalysisResult.grafico_data.series as any[]}
+                                            layout={{
+                                                title: { text: `Control Estadístico - ${spcAnalysisResult.tabla_nombre} - ${spcAnalysisResult.columna}` },
+                                                xaxis: { title: { text: 'Fecha' } },
+                                                yaxis: { title: { text: 'Valor' } },
+                                                hovermode: 'closest',
+                                                showlegend: true,
+                                                legend: { orientation: 'h', y: -0.2 },
+                                                shapes: spcAnalysisResult.grafico_data.shapes,
+                                                annotations: [
+                                                    ...(spcAnalysisResult.limites_estadisticos.LSC ? [{
+                                                        x: 1, xref: 'paper' as const, xanchor: 'left' as const,
+                                                        y: spcAnalysisResult.limites_estadisticos.LSC, yanchor: 'middle' as const,
+                                                        text: `LSC: ${spcAnalysisResult.limites_estadisticos.LSC.toFixed(4)}`,
+                                                        showarrow: false,
+                                                        font: { color: 'orange', size: 10 }
+                                                    }] : []),
+                                                    ...(spcAnalysisResult.limites_proceso.USL ? [{
+                                                        x: 0, xref: 'paper' as const, xanchor: 'right' as const,
+                                                        y: spcAnalysisResult.limites_proceso.USL, yanchor: 'middle' as const,
+                                                        text: `USL: ${spcAnalysisResult.limites_proceso.USL.toFixed(4)}`,
+                                                        showarrow: false,
+                                                        font: { color: 'red', size: 10 }
+                                                    }] : [])
+                                                ]
+                                            }}
+                                            config={{ responsive: true, displayModeBar: true }}
+                                            style={{ width: '100%', height: '600px' }}
+                                        />
+                                    </div>
+                                </div>
+                            )}
+                        </motion.div>
+                    )}
+
+                    {/* Resultados de Consulta por Orden */}
+                    {spcOrderResult && spcOrderResult.success && (
+                        <motion.div
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            className="card p-6"
+                        >
+                            <h2 className="text-xl font-semibold mb-4">📋 Resultados para Orden: {spcOrderResult.numero_orden}</h2>
+                            <p className="text-sm text-[hsl(var(--color-text-muted))] mb-6">
+                                Encontrados en {spcOrderResult.total_tablas_con_datos} tabla(s)
+                            </p>
+
+                            {/* Resultados por tabla */}
+                            <div className="space-y-6">
+                                {/* Tabla Agua */}
+                                {spcOrderResult.resultados.agua && (
+                                    <div className="border border-[hsl(var(--color-border))] rounded-lg p-4">
+                                        <h3 className="font-semibold mb-3 text-blue-400">SF_Pruebas_Agua</h3>
+                                        <div className="overflow-x-auto">
+                                            <table className="w-full text-sm">
+                                                <thead>
+                                                    <tr className="border-b border-[hsl(var(--color-border))]">
+                                                        <th className="text-left p-2">Fecha</th>
+                                                        <th className="text-left p-2">Tipo Pieza</th>
+                                                        {['Zona_1', 'Zona_2', 'Zona_3', 'Zona_4', 'Zona_5', 'Zona_6', 'Zona_7', 'Zona_8'].map(z => (
+                                                            <th key={z} className="text-right p-2">{z}</th>
+                                                        ))}
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {spcOrderResult.resultados.agua.map((row: any, idx: number) => (
+                                                        <tr key={idx} className="border-b border-[hsl(var(--color-border))]/50">
+                                                            <td className="p-2">{new Date(row.Date).toLocaleDateString()}</td>
+                                                            <td className="p-2">{row.Tipo_Pieza}</td>
+                                                            {['Zona_1', 'Zona_2', 'Zona_3', 'Zona_4', 'Zona_5', 'Zona_6', 'Zona_7', 'Zona_8'].map(z => (
+                                                                <td key={z} className={`p-2 text-right ${row[z] > 0.35 ? 'text-red-400 font-bold' : ''}`}>
+                                                                    {row[z] !== null && row[z] !== undefined ? Number(row[z]).toFixed(4) : '-'}
+                                                                </td>
+                                                            ))}
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Tabla GASP */}
+                                {spcOrderResult.resultados.gasp && (
+                                    <div className="border border-[hsl(var(--color-border))] rounded-lg p-4">
+                                        <h3 className="font-semibold mb-3 text-green-400">SF_Esfuerzos_GASP</h3>
+                                        <div className="overflow-x-auto">
+                                            <table className="w-full text-sm">
+                                                <thead>
+                                                    <tr className="border-b border-[hsl(var(--color-border))]">
+                                                        <th className="text-left p-2">Fecha</th>
+                                                        <th className="text-left p-2">Modelo</th>
+                                                        {['Zona_A', 'Zona_B', 'Zona_C', 'Zona_D', 'Zona_E', 'Zona_F', 'Zona_G', 'Zona_H', 'Zona_I'].map(z => (
+                                                            <th key={z} className="text-right p-2">{z}</th>
+                                                        ))}
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {spcOrderResult.resultados.gasp.map((row: any, idx: number) => (
+                                                        <tr key={idx} className="border-b border-[hsl(var(--color-border))]/50">
+                                                            <td className="p-2">{new Date(row.Date).toLocaleDateString()}</td>
+                                                            <td className="p-2">{row.ClaveModelo}</td>
+                                                            {['Zona_A', 'Zona_B', 'Zona_C', 'Zona_D', 'Zona_E', 'Zona_F', 'Zona_G', 'Zona_H', 'Zona_I'].map(z => (
+                                                                <td key={z} className={`p-2 text-right ${row[z] <= 0 ? 'text-red-400 font-bold' : ''}`}>
+                                                                    {row[z] !== null && row[z] !== undefined ? Number(row[z]).toFixed(4) : '-'}
+                                                                </td>
+                                                            ))}
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Tabla CurvBomb */}
+                                {spcOrderResult.resultados.curvbomb && (
+                                    <div className="border border-[hsl(var(--color-border))] rounded-lg p-4">
+                                        <h3 className="font-semibold mb-3 text-purple-400">AppLiberacionSalidaHornos</h3>
+                                        <div className="overflow-x-auto">
+                                            <table className="w-full text-sm">
+                                                <thead>
+                                                    <tr className="border-b border-[hsl(var(--color-border))]">
+                                                        <th className="text-left p-2">Fecha</th>
+                                                        <th className="text-left p-2">Pieza</th>
+                                                        <th className="text-left p-2">Estado</th>
+                                                        {['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T'].map(z => (
+                                                            <th key={z} className="text-right p-2">{z}</th>
+                                                        ))}
+                                                        <th className="text-right p-2 text-blue-300 border-l border-[hsl(var(--color-border))]">B.Arriba</th>
+                                                        <th className="text-right p-2 text-blue-300">B.Abajo</th>
+                                                        <th className="text-right p-2 text-blue-300">B.A</th>
+                                                        <th className="text-right p-2 text-blue-300">B.BCentral</th>
+                                                        <th className="text-right p-2 text-blue-300">B.C</th>
+                                                        <th className="text-right p-2 text-blue-300">B.DCentral</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {spcOrderResult.resultados.curvbomb.map((row: any, idx: number) => (
+                                                        <tr key={idx} className="border-b border-[hsl(var(--color-border))]/50">
+                                                            <td className="p-2">{new Date(row.FechaRegistro).toLocaleDateString()}</td>
+                                                            <td className="p-2">{row.Pieza}</td>
+                                                            <td className="p-2">{row.Estado}</td>
+                                                            {['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T'].map(z => (
+                                                                <td key={z} className={`p-2 text-right ${row[z] > 2.0 ? 'text-red-400 font-bold' : ''}`}>
+                                                                    {row[z] !== null && row[z] !== undefined ? Number(row[z]).toFixed(4) : '-'}
+                                                                </td>
+                                                            ))}
+                                                            <td className="p-2 text-right border-l border-[hsl(var(--color-border))]">{row.BombaArriba !== null && row.BombaArriba !== undefined ? Number(row.BombaArriba).toFixed(4) : '-'}</td>
+                                                            <td className="p-2 text-right">{row.BombaAbajo !== null && row.BombaAbajo !== undefined ? Number(row.BombaAbajo).toFixed(4) : '-'}</td>
+                                                            <td className="p-2 text-right">{row.BombaA !== null && row.BombaA !== undefined ? Number(row.BombaA).toFixed(4) : '-'}</td>
+                                                            <td className="p-2 text-right">{row.BombaBCentral !== null && row.BombaBCentral !== undefined ? Number(row.BombaBCentral).toFixed(4) : '-'}</td>
+                                                            <td className="p-2 text-right">{row.BombaC !== null && row.BombaC !== undefined ? Number(row.BombaC).toFixed(4) : '-'}</td>
+                                                            <td className="p-2 text-right">{row.BombaDCentral !== null && row.BombaDCentral !== undefined ? Number(row.BombaDCentral).toFixed(4) : '-'}</td>
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {spcOrderResult.total_tablas_con_datos === 0 && (
+                                    <div className="text-center py-12">
+                                        <AlertTriangle className="w-16 h-16 text-orange-400 mx-auto mb-4" />
+                                        <p className="text-lg">No se encontraron registros para esta orden</p>
+                                    </div>
+                                )}
+                            </div>
                         </motion.div>
                     )}
                 </>
