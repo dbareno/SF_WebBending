@@ -48,3 +48,4 @@ backend/logs/
 frontend/dist/
 models/*.onnx
 !models/.gitkeep
+START_CLEAN_jcmartinez.bat
