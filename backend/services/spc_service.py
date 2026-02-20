@@ -10,8 +10,9 @@ import pandas as pd
 import numpy as np
 import pyodbc
 import logging
+import math
 from datetime import datetime
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple, Any
 from backend.config import db_configs
 
 logger = logging.getLogger(__name__)
@@ -65,6 +66,18 @@ def conexion_sql(db_config, query: str) -> pd.DataFrame:
         df = pd.read_sql(query, conn)
     logger.info(f"Consulta ejecutada. Registros: {len(df)}")
     return df
+
+
+def limpiar_para_json(obj):
+    """Convierte NaN e Infinity a None para que sean compatibles con JSON"""
+    if isinstance(obj, dict):
+        return {k: limpiar_para_json(v) for k, v in obj.items()}
+    elif isinstance(obj, list):
+        return [limpiar_para_json(v) for v in obj]
+    elif isinstance(obj, float):
+        if math.isnan(obj) or math.isinf(obj):
+            return None
+    return obj
 
 
 def cargar_dataframe(tipo_tabla: str) -> pd.DataFrame:
@@ -316,7 +329,7 @@ def analizar_columna(tipo_tabla: str, columna: str) -> Dict:
     # Preparar datos para gráfico
     datos_grafico = preparar_datos_grafico(df_temp, columna_analisis, fecha_col, limites_est, limites_proc, violaciones)
     
-    return {
+    resultado = {
         'success': True,
         'columna': columna,
         'tipo_tabla': tipo_tabla,
@@ -327,6 +340,8 @@ def analizar_columna(tipo_tabla: str, columna: str) -> Dict:
         'total_violaciones': len(violaciones['todas']),
         'grafico_data': datos_grafico
     }
+    
+    return limpiar_para_json(resultado)
 
 
 def preparar_datos_grafico(df: pd.DataFrame, columna: str, fecha_col: str, 
