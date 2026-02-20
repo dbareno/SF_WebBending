@@ -1,0 +1,26 @@
+WITH PosicionesOrdenadas AS (
+    SELECT *
+    FROM (VALUES
+        (99,   1),  -- Base
+        (100,  2), (199,  3), (200,  4), (299,  5), (300,  6),
+        (399,  5), (400,  6), (499,  7), (500,  8), (599,  9),
+        (600, 10), (699, 11), (700, 12), (799, 13), (800, 14),
+        (3600, 15), (3700, 16) -- Tapas
+    ) AS Posiciones (POSICION, Orden)
+)
+
+SELECT
+    BOM.MATERIAL,
+    BOM.ALTERNATIVA,
+    STRING_AGG(CAST(BOM.ESPESOR AS NVARCHAR), ',')
+        WITHIN GROUP (ORDER BY PO.Orden) AS ESPESORES_CONCAT,
+    STRING_AGG(CAST(BOM.TIPO AS NVARCHAR), ',')
+        WITHIN GROUP (ORDER BY PO.Orden) AS TIPOS_CONCAT,
+    STRING_AGG(CAST(PO.POSICION AS NVARCHAR), ',')
+        WITHIN GROUP (ORDER BY PO.Orden) AS POSICIONES_CONCAT
+FROM dbo.ODATA_ZFER_BOM AS BOM
+INNER JOIN PosicionesOrdenadas AS PO
+    ON BOM.POSICION = PO.POSICION
+GROUP BY
+    BOM.MATERIAL,
+    BOM.ALTERNATIVA;
