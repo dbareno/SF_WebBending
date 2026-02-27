@@ -78,10 +78,10 @@ class BufferService:
                 return {"error": "No data found in buffer view"}
 
             # --- Data Processing ---
-            # Limpiar etiquetas de color y asignar 'X5' a las que no tienen (vacías o None)
-            df['ColorTOC'] = df['ColorTOC'].fillna('X5').astype(str).str.strip()
-            df.loc[df['ColorTOC'] == '', 'ColorTOC'] = 'X5'
-            df.loc[df['ColorTOC'] == 'None', 'ColorTOC'] = 'X5'
+            # Limpiar etiquetas de color
+            df['ColorTOC'] = df['ColorTOC'].fillna('N/A').astype(str).str.strip()
+            df.loc[df['ColorTOC'] == '', 'ColorTOC'] = 'N/A'
+            df.loc[df['ColorTOC'] == 'None', 'ColorTOC'] = 'N/A'
 
             # Convert dates
             df['FechaCompromisoGenesis'] = pd.to_datetime(df['FechaCompromisoGenesis'])
