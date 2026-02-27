@@ -42,12 +42,25 @@ from backend.smart_buffer.prioridad_piezas import (
     obtener_datos_sql,
     cargar_archivos_excel,
     determinar_molde,
-    calcular_disponibilidad_molde,
     obtener_opcion_horno,
     validar_espacio_horno,
     calcular_prioridades,
     obtener_formulas_sql,
+    obtener_hornos_por_zfer,
+    aplicar_override_hornos_db,
 )
+
+# ── Piezas complejas ──────────────────────────────────────────────────────────
+from backend.smart_buffer.piezas_complejas import (
+    cargar_piezas_complejas,
+    obtener_info_compleja,
+    construir_opciones_horno_compleja,
+    es_molde_lleno,
+    es_companera,
+)
+
+# DataFrame global de piezas complejas (se carga una vez por ejecución)
+_DF_PIEZAS_COMPLEJAS = None
 
 
 # ============================================================================
@@ -101,20 +114,57 @@ class Pieza:
         self.nivel_agp        = data.get("NivelAGP_Numerico", 0)
         self.horno_asignado   = None
 
-        # Opciones de horno (hasta 6), filtradas por espacio disponible
-        self.opciones_horno = []
-        for i in range(1, 7):
-            opcion  = data.get(f"Opcion_{i}")
-            espacio = data.get(f"Op{i}_Espacio")
-            if pd.notna(opcion) and pd.notna(espacio):
-                self.opciones_horno.append({"codigo_corto": opcion, "espacio": espacio})
+        # ── Piezas complejas: override de opciones de horno ─────────────────
+        # Si la pieza está en el Excel de piezas complejas, sus opciones de horno
+        # provienen EXCLUSIVAMENTE de Op_1 y Op_2 del Excel.
+        self.es_compleja            = False
+        self.cargue_tipo_compleja   = None   # "Solo" | "Normal" | "Molde Lleno / Compañera"
+        self.cod_veh_compleja       = None
+        self.pieza_nombre_compleja  = None
+
+        _info_compleja = None
+        if _DF_PIEZAS_COMPLEJAS is not None and not _DF_PIEZAS_COMPLEJAS.empty:
+            # CodVehiculo puede llegar como float('nan') si el merge no encontró la fila;
+            # hay que distinguirlo de un valor real antes de convertirlo a string.
+            _cod_veh_raw = data.get("CodVehiculo")
+            if _cod_veh_raw is None or (isinstance(_cod_veh_raw, float) and pd.isna(_cod_veh_raw)):
+                _cod_veh = ""
+            else:
+                _cod_veh = str(_cod_veh_raw).strip()
+            _tipo_p  = str(data.get("CodTipoPieza") or "").strip()
+            _info_compleja = obtener_info_compleja(_cod_veh, _tipo_p, _DF_PIEZAS_COMPLEJAS)
+
+        if _info_compleja:
+            self.es_compleja           = True
+            self.cargue_tipo_compleja  = _info_compleja["cargue"]
+            self.cod_veh_compleja      = _info_compleja["cod_veh"]
+            self.pieza_nombre_compleja = _info_compleja["pieza"]
+            # Opciones de horno solo desde el Excel (1 o 2 opciones)
+            self.opciones_horno = construir_opciones_horno_compleja(_info_compleja)
+            print(f"   [COMPLEJA] Orden={data.get('Orden')} | CodVeh={_cod_veh} | Pieza={_tipo_p} | Cargue='{self.cargue_tipo_compleja}' | Hornos={[op['codigo_corto'] for op in self.opciones_horno]}")
+        else:
+            # Opciones de horno estándar (hasta 6), filtradas por espacio disponible
+            self.opciones_horno = []
+            for i in range(1, 7):
+                opcion  = data.get(f"Opcion_{i}")
+                espacio = data.get(f"Op{i}_Espacio")
+                if pd.notna(opcion) and pd.notna(espacio):
+                    self.opciones_horno.append({"codigo_corto": opcion, "espacio": espacio})
 
         # Datos de identificación
         self.zfer      = data.get("ZFER")
         self.vehiculo  = data.get("Vehiculo")
         self.cliente   = data.get("Cliente")
-        self.familia   = data.get("Familia")  # Nuevo campo para regla X5
+        self.mercado   = str(data.get("Mercado") or "")
+        
+        # Familia ya no viene de la DB, la inferimos del Vehiculo
+        self.familia   = str(data.get("Vehiculo") or "")
         self.color_toc = data.get("ColorTOC")
+        self.molde_curvado = str(data.get("MoldeCurvado") or "") or None  # campo visible en UI
+        
+        # Disponibilidad de moldes (inventario - en uso) precalculado en la vista SQL
+        disp_molde = data.get("Disponibilidad_Molde")
+        self.molde_disponible = int(disp_molde) if pd.notna(disp_molde) else 9999
 
         # Área del set
         self.set_area = data.get("SetArea", 0.0)
@@ -174,11 +224,13 @@ class InstanciaCargue:
 
     _CARGUES_BOON_EDAM = {11, 12, 32, 33, 34}
 
-    def __init__(self, id_instancia: int, definicion: DefinicionCargue, horno: str):
+    def __init__(self, id_instancia: int, definicion: DefinicionCargue, horno: str, inventario_moldes_global: dict = None, ignorar_moldes: bool = False):
         self.id_instancia    = id_instancia
         self.carro_id        = id_instancia
         self.definicion      = definicion
         self.horno           = horno
+        self.inventario_moldes_global = inventario_moldes_global if inventario_moldes_global is not None else {}
+        self.ignorar_moldes  = ignorar_moldes
 
         self.posiciones_ocupadas = {pos: None for pos in definicion.posiciones_config}
         self.piezas_asignadas    = []
@@ -188,6 +240,10 @@ class InstanciaCargue:
 
         self.cliente_benteler  = False
         self.vehiculo_benteler = None
+        self.estado            = "Pendiente"   # ← se sobreescribe en etiquetar_cargues()
+        
+        # Conteo de moldes específicos utilizados en este cargue (para restricción intra-cargue)
+        self.moldes_en_uso     = {}
 
         self.es_cargue_boon_edam_restriccion = (
             definicion.id_cargue in self._CARGUES_BOON_EDAM
@@ -264,13 +320,10 @@ class InstanciaCargue:
         elif self.piezas_asignadas and es_benteler:
             return False
 
-        # 6. REGLA DE NEGOCIO: FAMILIA X5 (PBS y Laterales)
-        # Identificar si es X5 (por Familia o por Vehiculo/Cliente)
+        # 6. REGLA DE NEGOCIO: X5 ESTRICTO (Vehiculo + Cliente específico)
         es_x5 = False
-        if pieza.familia and "X5" in str(pieza.familia).upper():
-            es_x5 = True
-        elif (pieza.vehiculo and "BMW X5" in str(pieza.vehiculo).upper() and 
-              pieza.cliente and "BENTELER" in str(pieza.cliente).upper()):
+        if (pieza.vehiculo and "BMW X5" in str(pieza.vehiculo).upper() and 
+            pieza.cliente and "BENTELER DE MEXICO SA DE CV" in str(pieza.cliente).upper()):
             es_x5 = True
             
         if es_x5:
@@ -292,6 +345,18 @@ class InstanciaCargue:
                 if self.horno != "h2":
                     return False
 
+        # 7. Restricción dinámica de disponibilidad de Moldes (Global e Intra-cargue)
+        # Una pieza no puede asignarse si el inventario global reporta 0 moldes disponibles
+        # Ojo: la disponibilidad inicial se saca de BBDD al arranque.
+        if pieza.molde_curvado:
+            disponible_ahora = self.inventario_moldes_global.get(pieza.molde_curvado, pieza.molde_disponible)
+            # Primero descontar temporalmente los moldes que ESTE mismo carro ya consumió
+            en_uso_aqui = self.moldes_en_uso.get(pieza.molde_curvado, 0)
+            
+            if (disponible_ahora - en_uso_aqui) <= 0:
+                pieza.motivo_no_asignado = f"Insuficientes herramentales para molde {pieza.molde_curvado} (disp global: {disponible_ahora})"
+                return False
+
         return True
 
     def asignar_pieza(self, pieza: Pieza) -> bool:
@@ -305,15 +370,31 @@ class InstanciaCargue:
             self.piezas_asignadas.append(pieza)
             self.total_set_area += pieza.set_area
             self.niveles_presentes.add(pieza.nivel_agp)
+            
+            if pieza.molde_curvado:
+                self.moldes_en_uso[pieza.molde_curvado] = self.moldes_en_uso.get(pieza.molde_curvado, 0) + 1
 
             if self.tipo_composicion is None:
                 self.tipo_composicion = pieza.obtener_tipo_composicion()
 
-            if pieza.cliente and "BENTELER" in pieza.cliente.upper():
-                self.cliente_benteler  = True
+            es_benteler = bool(pieza.cliente and "BENTELER" in str(pieza.cliente).upper())
+            if es_benteler and not self.cliente_benteler:
+                self.cliente_benteler = True
                 self.vehiculo_benteler = pieza.vehiculo
 
             return True
+
+    def comprometer_moldes_global(self):
+        """Resta definitivamente los moldes en uso de este carro del inventario global."""
+        if self.ignorar_moldes:
+            return
+        for molde_nombre, cantidad in self.moldes_en_uso.items():
+            if molde_nombre in self.inventario_moldes_global:
+                self.inventario_moldes_global[molde_nombre] -= cantidad
+
+    def revertir_moldes_temporal(self):
+        """(Opcional) Libera moldes temporales. El control principal lo hacemos al NO comprometerlos."""
+        self.moldes_en_uso.clear()
         return False
 
     def to_dict(self) -> dict:
@@ -329,9 +410,11 @@ class InstanciaCargue:
                     "set_area":      round(pieza.set_area, 4),
                     "color_toc":     str(pieza.color_toc) if pieza.color_toc else "N/A",
                     "vehiculo":      str(pieza.vehiculo) if pieza.vehiculo else "N/A",
-                    "molde":         str(pieza.zfer) if pieza.zfer else "N/A",
+                    "molde_curvado": pieza.molde_curvado or "N/A",
                     "composicion":   pieza.obtener_tipo_composicion() or "N/A",
                     "posicion":      pos,
+                    "es_compleja":           getattr(pieza, "es_compleja", False),
+                    "cargue_tipo_compleja":  getattr(pieza, "cargue_tipo_compleja", None),
                 }
             else:
                 posiciones_output[pos] = None
@@ -342,6 +425,7 @@ class InstanciaCargue:
             "id_cargue":   self.definicion.id_cargue,
             "nombre":      self.definicion.nombre,
             "horno":       self.horno,
+            "estado":      self.estado,
             "total_set_area": round(self.total_set_area, 4),
             "num_piezas":  len(self.piezas_asignadas),
             "composicion": self.tipo_composicion,
@@ -394,9 +478,11 @@ def cargar_definiciones_bd() -> list:
                 else:
                     try:
                         val_float = float(val_str)
-                        tipos_permitidos = [
-                            str(int(val_float)) if val_float.is_integer() else val_str
-                        ]
+                        if val_float.is_integer():
+                            tipos_permitidos = [str(int(val_float))]
+                        else:
+                            # Excel auto-formató "1,2" como el decimal 1.2
+                            tipos_permitidos = [t.strip() for t in val_str.replace(".", ",").split(",")]
                     except ValueError:
                         tipos_permitidos = [val_str]
 
@@ -505,7 +591,7 @@ def cargar_datos_reales():
         pd.to_numeric(df_calendario["NivelAGP"], errors="coerce").fillna(0).astype(int)
     )
     df_calendario["Molde"]               = df_calendario["MoldeCurvado"].apply(determinar_molde)
-    df_calendario["Disponibilidad_Molde"] = calcular_disponibilidad_molde(df_calendario)
+
     df_calendario = calcular_prioridades(df_calendario)
 
     # Calcular opciones de horno (1-6) y validar espacio
@@ -533,6 +619,34 @@ def cargar_datos_reales():
             ),
             axis=1,
         )
+
+    # ── Override de hornos por ZFER desde dbo.CAL_App_HornosPorZFER ──────────
+    # Este paso tiene MAYOR PRECEDENCIA que las reglas automáticas.
+    # Solo actúa sobre ZFERs que están en la tabla; los demás no se modifican.
+    # EXCEPCIÓN: las piezas complejas NO pasan por este override, porque sus
+    # opciones de horno provienen del Excel Piezas_complejas.xlsx (Op_1/Op_2).
+    print("\n   - Consultando asignaciones manuales de hornos (CAL_App_HornosPorZFER)...")
+    override_map = obtener_hornos_por_zfer()
+    if override_map and _DF_PIEZAS_COMPLEJAS is not None and not _DF_PIEZAS_COMPLEJAS.empty:
+        # Determinar qué ZFERs pertenecen a piezas complejas para excluirlos
+        _zfers_complejos_excluir = set()
+        for _, row_cal in df_calendario.iterrows():
+            _cod_veh = str(row_cal.get("CodVehiculo") or "").strip()
+            _tipo_p  = str(row_cal.get("CodTipoPieza") or "").strip()
+            _zfer_r  = str(row_cal.get("ZFER") or "").strip()
+            if not _zfer_r or _zfer_r == "nan":
+                continue
+            from backend.smart_buffer.piezas_complejas import obtener_info_compleja as _oic
+            if _oic(_cod_veh, _tipo_p, _DF_PIEZAS_COMPLEJAS) is not None:
+                _zfers_complejos_excluir.add(_zfer_r)
+        if _zfers_complejos_excluir:
+            override_map_filtrado = {z: v for z, v in override_map.items() if z not in _zfers_complejos_excluir}
+            print(f"   ℹ️  Override ZFER: {len(_zfers_complejos_excluir)} ZFERs de piezas complejas excluidos del override")
+        else:
+            override_map_filtrado = override_map
+        df_calendario = aplicar_override_hornos_db(df_calendario, override_map_filtrado)
+    elif override_map:
+        df_calendario = aplicar_override_hornos_db(df_calendario, override_map)
 
     # Separar empalme vs proyección
     print("\nSeparando datos Ejecución vs Proyección...")
@@ -705,34 +819,112 @@ def reasignar_overflow(
             break  # reasignado, pasar al siguiente cargue
 
 
-
-def armar_cargues(piezas: list, definiciones: list) -> tuple:
-
+def etiquetar_cargues(cargues_generados: list, limites_hornos: dict) -> None:
     """
-    Arma cargues completos respetando restricciones y capacidad diaria.
+    Fase 2 del Full Queue Mode: etiqueta cada cargue como 'Programado hoy' o 'Pendiente'.
 
-    Returns:
-        Tuple (cargues_generados, piezas_pendientes_por_capacidad)
+    Recorre los cargues en orden de prioridad (carro_id asc = orden de generación).
+    Para cada cargue:
+      a) Si el horno tiene cupo hoy → 'Programado hoy', reserva el slot.
+      b) Si el horno está lleno hoy → intenta un horno alternativo (lógica de
+         reasignar_overflow): si todas las piezas tienen ese horno como opción
+         y el tipo de cargue es compatible → reasigna y marca 'Programado hoy'.
+      c) Si no hay alternativa → 'Pendiente'.
+
+    Modifica `cargues_generados` in-place (campo `estado` y `horno` si hay reasignación).
     """
-    cargues_generados    = []
-    piezas_asignadas_ids = set()
-    piezas_pendientes    = []
+    if not limites_hornos:
+        # Sin límites configurados → todos programados hoy
+        for c in cargues_generados:
+            if getattr(c, "estado", None) == "Falta Molde":
+                continue
+            c.estado = "Programado hoy"
+        print(f"   INFO - etiquetar_cargues: sin límites → {len(cargues_generados)} cargues 'Programado hoy'")
+        return
 
-    limites_hornos    = calcular_limites_capacidad()
-    contadores_hornos = {h: 0 for h in limites_hornos}
+    contadores: dict = defaultdict(int)
+    n_hoy = 0
+    n_pendiente = 0
 
-    print(f"\nIniciando armado de cargues...")
-    print(f"Total piezas a procesar: {len(piezas)}")
+    for cargue in cargues_generados:
+        if getattr(cargue, "estado", None) == "Falta Molde":
+            continue
+            
+        horno = cargue.horno
 
-    definiciones_ordenadas = sorted(
-        definiciones, key=lambda d: len(d.posiciones_config), reverse=True
-    )
+        # a) Horno tiene cupo hoy
+        if contadores[horno] < limites_hornos.get(horno, 99999):
+            cargue.estado = "Programado hoy"
+            contadores[horno] += 1
+            n_hoy += 1
+            continue
 
+        # b) Horno lleno → buscar alternativa (mismo criterio que reasignar_overflow)
+        piezas_en_cargue = [p for p in cargue.piezas_asignadas if p is not None]
+        reasignado = False
+
+        if piezas_en_cargue:
+            # Opciones comunes a todas las piezas (excluyendo el horno actual)
+            sets_opciones = [
+                {op["codigo_corto"] for op in p.opciones_horno if op["codigo_corto"] != horno}
+                for p in piezas_en_cargue
+            ]
+            opciones_comunes = sets_opciones[0].intersection(*sets_opciones[1:]) if sets_opciones else set()
+
+            # Ordenar por preferencia de la primera pieza
+            primera_pieza = piezas_en_cargue[0]
+            opciones_ordenadas = [
+                op["codigo_corto"] for op in primera_pieza.opciones_horno
+                if op["codigo_corto"] in opciones_comunes
+            ]
+
+            for horno_alt in opciones_ordenadas:
+                # Verificar compatibilidad de tipo de cargue
+                if (cargue.definicion.hornos_compatibles
+                        and horno_alt not in cargue.definicion.hornos_compatibles):
+                    # print(f"      ⛔ [DEBUG] {horno_alt} no compatible con def {cargue.definicion.id_cargue}")
+                    continue
+                # Verificar cupo en el alternativo
+                if contadores[horno_alt] >= limites_hornos.get(horno_alt, 99999):
+                    # print(f"      ⛔ [DEBUG] {horno_alt} ya lleno")
+                    continue
+                # Verificar composición para todas las piezas
+                if not all(p.horno_permitido_segun_composicion(horno_alt) for p in piezas_en_cargue):
+                    # print(f"      ⛔ [DEBUG] {horno_alt} rechazado por composición")
+                    continue
+
+                # Reasignar
+                print(f"      🔄 Cargue #{cargue.carro_id} (tipo {cargue.definicion.id_cargue}): "
+                      f"{horno} lleno → reasignado a {horno_alt}")
+                cargue.horno = horno_alt
+                for p in piezas_en_cargue:
+                    p.horno_asignado = horno_alt
+                cargue.estado = "Programado hoy"
+                contadores[horno_alt] += 1
+                n_hoy += 1
+                reasignado = True
+                break
+
+        if not reasignado:
+            cargue.estado = "Pendiente"
+            n_pendiente += 1
+
+    print(f"   ✅ etiquetar_cargues: {n_hoy} 'Programado hoy' | {n_pendiente} 'Pendiente'")
+    for h, cnt in sorted(contadores.items()):
+        lim = limites_hornos.get(h, '∞')
+        print(f"      {h}: {cnt}/{lim} cargues asignados hoy")
+
+
+def _armar_cargues_pass(piezas: list, definiciones_ordenadas: list, inventario_moldes_global: dict, piezas_asignadas_ids: set, ignorar_moldes: bool, start_id: int, respetar_limites: bool = False, limites_hornos: dict = None, contadores_hornos: dict = None) -> list:
+    cargues_pass = []
+    
     for i, p_main in enumerate(piezas):
         if p_main.id_pieza in piezas_asignadas_ids:
             continue
 
         cargue_armado = False
+        intentos_horno = 0
+        intentos_definicion = 0
 
         nivel_main = p_main.nivel_agp
         if nivel_main in {5, 6, 7}:
@@ -742,10 +934,24 @@ def armar_cargues(piezas: list, definiciones: list) -> tuple:
         else:
             niveles_compatibles = {nivel_main}
 
+        # ── Restricciones de definición de cargue para piezas complejas ────────
+        # Se computan una sola vez por pieza (no por opción de horno)
+        n_posiciones_requeridas = None   # None = sin restricción
+        if getattr(p_main, "es_compleja", False):
+            tipo_cargue_c = getattr(p_main, "cargue_tipo_compleja", "Normal") or "Normal"
+            if tipo_cargue_c == "Solo":
+                n_posiciones_requeridas = 1
+            elif tipo_cargue_c == "Molde Lleno / Compañera":
+                n_posiciones_requeridas = 2
+            # "Normal": sin restricción de número de posiciones
+
         for opcion in p_main.opciones_horno:
             horno_cand = opcion["codigo_corto"]
 
-            # Fix 2: Aplicar reglas de hornos del Excel (Restricciones_Negocio)
+            if respetar_limites and limites_hornos is not None and contadores_hornos is not None:
+                if contadores_hornos.get(horno_cand, 0) >= limites_hornos.get(horno_cand, 99999):
+                    continue
+
             if VALIDADOR_RESTRICCIONES:
                 if not VALIDADOR_RESTRICCIONES.validar_reglas_hornos(p_main, horno_cand):
                     continue
@@ -753,12 +959,21 @@ def armar_cargues(piezas: list, definiciones: list) -> tuple:
             if not p_main.horno_permitido_segun_composicion(horno_cand):
                 continue
 
+            intentos_horno += 1
+
             for definicion in definiciones_ordenadas:
-                if (definicion.hornos_compatibles
-                        and horno_cand not in definicion.hornos_compatibles):
+                if (definicion.hornos_compatibles and horno_cand not in definicion.hornos_compatibles):
                     continue
 
-                cargue_temp = InstanciaCargue(0, definicion, horno_cand)
+                # ── Filtro de tamaño de cargue para piezas complejas ──────────
+                if n_posiciones_requeridas is not None:
+                    n_pos_def = len(definicion.posiciones_config)
+                    if n_pos_def != n_posiciones_requeridas:
+                        continue
+
+                intentos_definicion += 1
+
+                cargue_temp = InstanciaCargue(0, definicion, horno_cand, inventario_moldes_global, ignorar_moldes)
                 if not cargue_temp.asignar_pieza(p_main):
                     continue
 
@@ -773,13 +988,22 @@ def armar_cargues(piezas: list, definiciones: list) -> tuple:
                             continue
                         if p_cand.nivel_agp not in niveles_compatibles:
                             continue
-                        if not any(
-                            op["codigo_corto"] == horno_cand
-                            for op in p_cand.opciones_horno
-                        ):
+                        if not any(op["codigo_corto"] == horno_cand for op in p_cand.opciones_horno):
                             continue
                         if not p_cand.horno_permitido_segun_composicion(horno_cand):
                             continue
+
+                        # ── Validación especial para cargue "Molde Lleno / Compañera" ──
+                        # Cuando p_main es compleja de tipo "Molde Lleno / Compañera",
+                        # la 2ª pieza DEBE ser un molde lleno (^R\d+) O la compañera natural.
+                        if (getattr(p_main, "es_compleja", False) and
+                                getattr(p_main, "cargue_tipo_compleja", "") == "Molde Lleno / Compañera"):
+                            es_candidata_valida = (
+                                es_molde_lleno(getattr(p_cand, "molde_curvado", None)) or
+                                es_companera(p_main, p_cand, _DF_PIEZAS_COMPLEJAS)
+                            )
+                            if not es_candidata_valida:
+                                continue
 
                         if cargue_temp.asignar_pieza(p_cand):
                             piezas_candidatas.append(p_cand)
@@ -788,42 +1012,97 @@ def armar_cargues(piezas: list, definiciones: list) -> tuple:
                                 break
 
                 if cargue_armado:
-                    horno_tiene_capacidad = True
-                    if limites_hornos and horno_cand in limites_hornos:
-                        if contadores_hornos[horno_cand] >= limites_hornos[horno_cand]:
-                            horno_tiene_capacidad = False
+                    cargue_temp.comprometer_moldes_global()
+                    
+                    cargue_temp.carro_id = start_id + len(cargues_pass)
+                    cargues_pass.append(cargue_temp)
 
-                    if horno_tiene_capacidad:
-                        nuevo_id = len(cargues_generados) + 1
-                        cargue_temp.carro_id = nuevo_id
-                        cargues_generados.append(cargue_temp)
+                    if respetar_limites and contadores_hornos is not None:
+                        contadores_hornos[horno_cand] = contadores_hornos.get(horno_cand, 0) + 1
 
-                        if horno_cand in contadores_hornos:
-                            contadores_hornos[horno_cand] += 1
+                    for p in piezas_candidatas:
+                        piezas_asignadas_ids.add(p.id_pieza)
+                        p.horno_asignado = horno_cand
 
-                        for p in piezas_candidatas:
-                            piezas_asignadas_ids.add(p.id_pieza)
-                            p.horno_asignado = horno_cand
-
-                        break  # sale del for definicion
-                    else:
-                        # Horno lleno: NO poner en piezas_pendientes todavía.
-                        # Simplemente break para intentar el siguiente opcion_horno.
-                        cargue_armado = False
-                        break  # ← Fix: sale de for-definicion, prueba siguiente opcion
+                    break
 
             if cargue_armado:
                 break
 
-    # Post-proceso: reasignar cargues de hornos llenos a alternativas disponibles
-    reasignar_overflow(cargues_generados, limites_hornos, contadores_hornos, piezas_asignadas_ids)
+        if not cargue_armado and not ignorar_moldes:
+            if intentos_horno == 0:
+                p_main.motivo_no_asignado = "Restricción de composición o modelo de horno"
+            elif intentos_definicion == 0:
+                p_main.motivo_no_asignado = "Sin forma de cargue compatible disponible"
+            else:
+                p_main.motivo_no_asignado = "Piezas insuficientes para completar un cargue"
+                
+    return cargues_pass
 
-    # Armar lista de piezas no asignadas y clasificarlas como pendientes
+
+def armar_cargues(piezas: list, definiciones: list) -> tuple:
+
+    """
+    Arma cargues completos respetando restricciones y capacidad diaria.
+
+    Returns:
+        Tuple (cargues_generados, piezas_pendientes_por_capacidad)
+    """
+    cargues_generados    = []
+    piezas_asignadas_ids = set()
+    piezas_pendientes    = []
+
+    limites_hornos    = calcular_limites_capacidad()
+    # Inventario pre-calculado de disponibilidad de moldes (Base de Datos)
+    # Hacemos una base inicial recorriendo todas las piezas para conocer el límite inicial de cada molde.
+    inventario_moldes_global = {}
+    for p in piezas:
+        if p.molde_curvado and p.molde_curvado not in inventario_moldes_global:
+            inventario_moldes_global[p.molde_curvado] = p.molde_disponible
+
+    print(f"\nIniciando armado de cargues...")
+    print(f"Total piezas a procesar       : {len(piezas)}")
+    print(f"Moldes distintos en inventario: {len(inventario_moldes_global)}")
+
+    definiciones_ordenadas = sorted(
+        definiciones, key=lambda d: len(d.posiciones_config), reverse=True
+    )
+
+    cargues_generados = []
+    piezas_asignadas_ids = set()
+    contadores_hoy = defaultdict(int)
+
+    # PASADA 1: Respetando Moldes y Respetando Límites Diarios (Cargues para HOY, forzando balanceo natural)
+    cargues_p1 = _armar_cargues_pass(
+        piezas, definiciones_ordenadas, inventario_moldes_global, piezas_asignadas_ids,
+        ignorar_moldes=False, start_id=1,
+        respetar_limites=True, limites_hornos=limites_hornos, contadores_hornos=contadores_hoy
+    )
+    cargues_generados.extend(cargues_p1)
+    
+    # PASADA 2: Respetando Moldes pero Ignorando Límites (Cargues para MAÑANA / PENDIENTE)
+    cargues_p2 = _armar_cargues_pass(
+        piezas, definiciones_ordenadas, inventario_moldes_global, piezas_asignadas_ids,
+        ignorar_moldes=False, start_id=1 + len(cargues_generados)
+    )
+    for c in cargues_p2:
+        cargues_generados.append(c)
+
+    # PASADA 3: Ignorando Moldes (Tratando de armar cargues "Falta Molde" con sobras de fases anteriores)
+    cargues_p3 = _armar_cargues_pass(
+        piezas, definiciones_ordenadas, inventario_moldes_global, piezas_asignadas_ids,
+        ignorar_moldes=True, start_id=1 + len(cargues_generados)
+    )
+    for c in cargues_p3:
+        c.estado = "Falta Molde"
+        cargues_generados.append(c)
+
+    # Post-proceso: etiquetar cargues según capacidad diaria (ignora a los 'Falta Molde')
+    # Esto sigue siendo útil para marcar `cargues_p1` como "Programado hoy" y `cargues_p2` como "Pendiente".
+    etiquetar_cargues(cargues_generados, limites_hornos)
+
+    # Armar lista de piezas no asignadas
     piezas_no_asignadas = [p for p in piezas if p.id_pieza not in piezas_asignadas_ids]
-    for p in piezas_no_asignadas:
-        if not hasattr(p, 'motivo_pendiente') or not p.motivo_pendiente:
-            p.motivo_pendiente = "Sin cargue compatible disponible"
-        piezas_pendientes.append(p)
 
 
     # Resumen por horno
@@ -842,7 +1121,7 @@ def armar_cargues(piezas: list, definiciones: list) -> tuple:
             print(f"      {h:>4}: {count:>3} cargues   (límite: {limite})")
     print(f"{'=' * 60}")
 
-    return cargues_generados, piezas_pendientes, piezas_no_asignadas
+    return cargues_generados, piezas_no_asignadas
 
 
 # ============================================================================
@@ -876,10 +1155,18 @@ def ejecutar_armado(excluded_ordenes: set = None) -> dict:
         RuntimeError si hay errores fatales de datos.
     """
     excluded_ordenes = set(str(o) for o in excluded_ordenes) if excluded_ordenes else set()
-    global CONFIG_RESTRICCIONES, VALIDADOR_RESTRICCIONES
+    global CONFIG_RESTRICCIONES, VALIDADOR_RESTRICCIONES, _DF_PIEZAS_COMPLEJAS
 
     timestamp = datetime.now().isoformat()
     modo_validacion = "SOLO_HARDCODED"
+
+    # ── Cargar Excel de piezas complejas (una vez por ejecución) ─────────────
+    print("\nCargando Excel de piezas complejas...")
+    _DF_PIEZAS_COMPLEJAS = cargar_piezas_complejas()
+    if _DF_PIEZAS_COMPLEJAS.empty:
+        print("   ⚠️  Sin datos de piezas complejas → todas las piezas seguirán flujo normal")
+    else:
+        print(f"   ✅ Piezas complejas disponibles: {len(_DF_PIEZAS_COMPLEJAS)} registros")
 
     # Inicializar sistema de configuración Excel
     if USAR_SISTEMA_CONFIG:
@@ -914,25 +1201,15 @@ def ejecutar_armado(excluded_ordenes: set = None) -> dict:
         print(f"ℹ️  Exclusiones aplicadas: {n_antes - len(piezas)} piezas excluidas ({len(excluded_ordenes)} órdenes en lista)")
 
     # Armar cargues
-    cargues_generados, piezas_pendientes, piezas_no_asignadas = armar_cargues(
+    cargues_generados, piezas_no_asignadas = armar_cargues(
         piezas, definiciones
     )
 
-    # Serializar resultados
-    cargues_json = [c.to_dict() for c in cargues_generados]
-
-    pendientes_json = [
-        {
-            "orden":    str(p.id_pieza),
-            "tipo":     p.tipo_pieza_completo or "N/A",
-            "nivel":    p.nivel_agp,
-            "set_area": round(p.set_area, 4),
-            "color_toc": str(p.color_toc) if p.color_toc else "N/A",
-            "vehiculo":  str(p.vehiculo) if p.vehiculo else "N/A",
-            "motivo":   getattr(p, "motivo_pendiente", "Capacidad agotada"),
-        }
-        for p in piezas_pendientes
-    ]
+    # Serializar resultados: "Programado hoy" primero, luego "Pendiente"
+    cargues_json = sorted(
+        [c.to_dict() for c in cargues_generados],
+        key=lambda c: (0 if c["estado"] == "Programado hoy" else 1, c["carro_id"])
+    )
 
     no_asignadas_json = [
         {
@@ -942,7 +1219,9 @@ def ejecutar_armado(excluded_ordenes: set = None) -> dict:
             "set_area": round(p.set_area, 4),
             "color_toc": str(p.color_toc) if p.color_toc else "N/A",
             "vehiculo":  str(p.vehiculo) if p.vehiculo else "N/A",
+            "molde_curvado": p.molde_curvado or "N/A",
             "composicion": p.obtener_tipo_composicion() or "N/A",
+            "motivo":   getattr(p, "motivo_no_asignado", "Piezas insuficientes para completar un cargue"),
             "hornos_validos": [
                 op["codigo_corto"]
                 for op in p.opciones_horno
@@ -952,12 +1231,15 @@ def ejecutar_armado(excluded_ordenes: set = None) -> dict:
         for p in piezas_no_asignadas
     ]
 
+    n_cargues_hoy = sum(1 for c in cargues_json if c["estado"] == "Programado hoy")
+    n_futuros     = sum(1 for c in cargues_json if c["estado"] == "Pendiente")
     resumen = {
         "total_piezas":            len(piezas),
-        "piezas_asignadas":        len(piezas) - len(piezas_pendientes) - len(piezas_no_asignadas),
+        "piezas_asignadas":        len(piezas) - len(piezas_no_asignadas),
         "cargues_generados":       len(cargues_generados),
-        "piezas_pendientes":       len(piezas_pendientes),
-        "piezas_no_asignadas":     len(piezas_no_asignadas),
+        "cargues_hoy":             n_cargues_hoy,
+        "cargues_futuros":         n_futuros,
+        "piezas_sin_asignar":      len(piezas_no_asignadas),
         "set_area_total":          round(sum(c["total_set_area"] for c in cargues_json), 4),
         "hornos_usados":           list({c["horno"] for c in cargues_json}),
     }
@@ -967,6 +1249,5 @@ def ejecutar_armado(excluded_ordenes: set = None) -> dict:
         "modo_validacion":    modo_validacion,
         "resumen":            resumen,
         "cargues":            cargues_json,
-        "piezas_pendientes":  pendientes_json,
         "piezas_no_asignadas": no_asignadas_json,
     }
