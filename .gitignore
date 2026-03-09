@@ -53,3 +53,6 @@ START_CLEAN_IsabelaAlo.bat
 
 # Debug / dev scripts (no son parte del sistema productivo)
 scripts/debug/
+diag_output.txt
+direct_diag.txt
+frontend/tsc_output.txt

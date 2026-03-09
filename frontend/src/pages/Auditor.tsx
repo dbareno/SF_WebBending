@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { ClipboardCheck, AlertTriangle, CheckCircle, XCircle, Flame, Calendar, Clock, Loader2, Download } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { ClipboardCheck, AlertTriangle, CheckCircle, XCircle, Flame, Calendar, Clock, Loader2, Download, Play } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { format, addHours } from 'date-fns'
 import * as XLSX from 'xlsx'
 import Plot from 'react-plotly.js'
 import api from '../lib/api'
+import ThermalCycleChart from '../components/ThermalCycleChart'
 
 // Types
 interface DashboardStats {
@@ -146,9 +148,10 @@ const FURNACES = [
     { id: '01-HCS03', name: 'Horno de Secado S3' }
 ]
 
-type AuditType = 'recipes' | 'cooling' | 'downtime' | 'stalled_pieces' | 'spc_variables'
+type AuditType = 'recipes' | 'cooling' | 'downtime' | 'stalled_pieces' | 'spc_variables' | 'consulta_rampa'
 
 export default function Auditor() {
+    const navigate = useNavigate()
     const [auditType, setAuditType] = useState<AuditType>('recipes')
     const [selectedFurnace, setSelectedFurnace] = useState('')
     const [startTime, setStartTime] = useState(format(new Date(), 'yyyy-MM-dd\'T\'HH:mm'))
@@ -167,6 +170,18 @@ export default function Auditor() {
     const [orderQuery, setOrderQuery] = useState('')
     const [spcAnalysisResult, setSpcAnalysisResult] = useState<any>(null)
     const [spcOrderResult, setSpcOrderResult] = useState<any>(null)
+
+    // Consulta Rampa state
+    const [rampStartDate, setRampStartDate] = useState(format(new Date(new Date().setDate(new Date().getDate() - 1)), 'yyyy-MM-dd'))
+    const [rampStartTime, setRampStartTime] = useState('00:00')
+    const [rampEndDate, setRampEndDate] = useState(format(new Date(), 'yyyy-MM-dd'))
+    const [rampEndTime, setRampEndTime] = useState('23:59')
+    const [rampFurnace, setRampFurnace] = useState('')
+    const [availableSignals, setAvailableSignals] = useState<string[]>([])
+    const [selectedSignals, setSelectedSignals] = useState<string[]>([])
+    const [loadingSignals, setLoadingSignals] = useState(false)
+    const [rampResult, setRampResult] = useState<any>(null)
+    const [rampLoading, setRampLoading] = useState(false)
 
     // Estadísticas del día actual
     const [dashboardStats] = useState<DashboardStats>({
@@ -239,6 +254,60 @@ export default function Auditor() {
         }))
     }
 
+    const loadSignalsForHorno = async (horno: string) => {
+        if (!horno) {
+            setAvailableSignals([])
+            setSelectedSignals([])
+            return
+        }
+        setLoadingSignals(true)
+        try {
+            const response = await api.get(`/furnace/signals/${horno}`)
+            const signals: string[] = response.data.signals || []
+            setAvailableSignals(signals)
+            setSelectedSignals(signals) // Seleccionar todas por defecto
+        } catch (error) {
+            console.error('Error cargando señales:', error)
+            setAvailableSignals([])
+            setSelectedSignals([])
+        } finally {
+            setLoadingSignals(false)
+        }
+    }
+
+    const handleRampAnalyze = async () => {
+        if (!rampFurnace) {
+            alert('Por favor selecciona un horno')
+            return
+        }
+        setRampLoading(true)
+        setRampResult(null)
+        try {
+            const start_time = `${rampStartDate} ${rampStartTime}:00`
+            const end_time = `${rampEndDate} ${rampEndTime}:59`
+            const response = await api.post('/furnace/analyze-cycles', {
+                horno: rampFurnace,
+                start_time,
+                end_time,
+                señales_seleccionadas: selectedSignals.length > 0 ? selectedSignals : null
+            })
+            setRampResult(response.data)
+        } catch (error: any) {
+            console.error('Error en análisis de rampa:', error)
+            alert('Error al procesar análisis: ' + (error.response?.data?.detail || error.message))
+        } finally {
+            setRampLoading(false)
+        }
+    }
+
+    const toggleSignalSelection = (signal: string) => {
+        setSelectedSignals(prev =>
+            prev.includes(signal)
+                ? prev.filter(s => s !== signal)
+                : [...prev, signal]
+        )
+    }
+
 
 
     const exportToExcel = (data: any[], fileName: string) => {
@@ -262,6 +331,17 @@ export default function Auditor() {
                     <ClipboardCheck className="w-5 h-5 text-purple-400" />
                     <span className="text-sm font-medium text-purple-400">Auditoría de Recetas</span>
                 </div>
+            </div>
+
+            {/* Botón hacia RyR Planta */}
+            <div className="flex justify-end mb-4">
+                <button
+                    onClick={() => navigate('/ryr-planta')}
+                    className="btn btn-primary bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-2 px-6 py-2 rounded-lg shadow-md transition-all"
+                >
+                    <ClipboardCheck className="w-5 h-5" />
+                    RyR planta
+                </button>
             </div>
 
             {/* Dashboard de Incumplimientos y Alertas Activas */}
@@ -397,6 +477,15 @@ export default function Auditor() {
                         }`}
                 >
                     Variables SALH
+                </button>
+                <button
+                    onClick={() => setAuditType('consulta_rampa')}
+                    className={`pb-3 px-1 border-b-2 transition-all ${auditType === 'consulta_rampa'
+                        ? 'border-[hsl(var(--color-primary))] text-[hsl(var(--color-primary))] font-medium'
+                        : 'border-transparent text-[hsl(var(--color-text-muted))] hover:text-[hsl(var(--color-text))]'
+                        }`}
+                >
+                    Consulta Rampa
                 </button>
             </div>
 
@@ -1787,6 +1876,289 @@ export default function Auditor() {
                                 )}
                             </div>
                         </motion.div>
+                    )}
+                </>
+            )}
+
+            {/* ===== CONSULTA RAMPA ===== */}
+            {auditType === 'consulta_rampa' && (
+                <>
+                    {/* Configuración */}
+                    <div className="card p-6">
+                        <h2 className="text-xl font-semibold mb-6">Consulta de Rampa Térmica</h2>
+
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                            {/* Selector de Horno */}
+                            <div>
+                                <label className="block text-sm font-medium mb-2">
+                                    <Flame className="w-4 h-4 inline mr-2" />
+                                    Seleccionar Horno
+                                </label>
+                                <select
+                                    value={rampFurnace}
+                                    onChange={(e) => {
+                                        setRampFurnace(e.target.value)
+                                        setRampResult(null)
+                                        loadSignalsForHorno(e.target.value)
+                                    }}
+                                    className="w-full px-4 py-3 bg-[hsl(var(--color-bg-tertiary))] border border-[hsl(var(--color-border))] rounded-lg focus:outline-none focus:ring-2 focus:ring-[hsl(var(--color-primary))]/50"
+                                >
+                                    <option value="">Seleccionar horno...</option>
+                                    {FURNACES.map(f => (
+                                        <option key={f.id} value={f.id}>{f.name}</option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            {/* Rango de Tiempo */}
+                            <div className="lg:col-span-1">
+                                <label className="block text-sm font-medium mb-2">
+                                    <Calendar className="w-4 h-4 inline mr-2" />
+                                    Rango de Tiempo
+                                </label>
+                                <div className="grid grid-cols-2 gap-3">
+                                    {/* Inicio */}
+                                    <div className="space-y-1">
+                                        <p className="text-xs text-[hsl(var(--color-text-muted))]">Inicio</p>
+                                        <div className="flex gap-2">
+                                            <input
+                                                type="date"
+                                                value={rampStartDate}
+                                                onChange={(e) => setRampStartDate(e.target.value)}
+                                                className="flex-1 px-3 py-2 bg-[hsl(var(--color-bg-tertiary))] border border-[hsl(var(--color-border))] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[hsl(var(--color-primary))]/50"
+                                            />
+                                            <input
+                                                type="time"
+                                                value={rampStartTime}
+                                                onChange={(e) => setRampStartTime(e.target.value)}
+                                                className="px-3 py-2 bg-[hsl(var(--color-bg-tertiary))] border border-[hsl(var(--color-border))] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[hsl(var(--color-primary))]/50"
+                                            />
+                                        </div>
+                                    </div>
+                                    {/* Fin */}
+                                    <div className="space-y-1">
+                                        <p className="text-xs text-[hsl(var(--color-text-muted))]">Fin</p>
+                                        <div className="flex gap-2">
+                                            <input
+                                                type="date"
+                                                value={rampEndDate}
+                                                onChange={(e) => setRampEndDate(e.target.value)}
+                                                className="flex-1 px-3 py-2 bg-[hsl(var(--color-bg-tertiary))] border border-[hsl(var(--color-border))] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[hsl(var(--color-primary))]/50"
+                                            />
+                                            <input
+                                                type="time"
+                                                value={rampEndTime}
+                                                onChange={(e) => setRampEndTime(e.target.value)}
+                                                className="px-3 py-2 bg-[hsl(var(--color-bg-tertiary))] border border-[hsl(var(--color-border))] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[hsl(var(--color-primary))]/50"
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Selector de Señales */}
+                            {availableSignals.length > 0 && (
+                                <div className="lg:col-span-2">
+                                    <div className="flex items-center justify-between mb-3">
+                                        <label className="block text-sm font-medium">
+                                            <Clock className="w-4 h-4 inline mr-2" />
+                                            Señales a Visualizar
+                                            <span className="ml-2 text-xs text-[hsl(var(--color-text-muted))]">
+                                                ({selectedSignals.length}/{availableSignals.length} seleccionadas)
+                                            </span>
+                                        </label>
+                                        <div className="flex gap-2">
+                                            <button
+                                                onClick={() => setSelectedSignals([...availableSignals])}
+                                                className="text-xs px-3 py-1 rounded border border-[hsl(var(--color-border))] hover:bg-[hsl(var(--color-bg-tertiary))] transition-colors"
+                                            >
+                                                Todas
+                                            </button>
+                                            <button
+                                                onClick={() => setSelectedSignals([])}
+                                                className="text-xs px-3 py-1 rounded border border-[hsl(var(--color-border))] hover:bg-[hsl(var(--color-bg-tertiary))] transition-colors"
+                                            >
+                                                Ninguna
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 p-4 bg-[hsl(var(--color-bg-tertiary))] rounded-lg border border-[hsl(var(--color-border))]">
+                                        {availableSignals.map(signal => (
+                                            <label
+                                                key={signal}
+                                                className={`flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer transition-all text-sm ${
+                                                    selectedSignals.includes(signal)
+                                                        ? 'bg-[hsl(var(--color-primary))]/20 border border-[hsl(var(--color-primary))]/40 text-[hsl(var(--color-primary))]'
+                                                        : 'hover:bg-[hsl(var(--color-bg-elevated))] border border-transparent'
+                                                }`}
+                                            >
+                                                <input
+                                                    type="checkbox"
+                                                    checked={selectedSignals.includes(signal)}
+                                                    onChange={() => toggleSignalSelection(signal)}
+                                                    className="w-4 h-4 accent-[hsl(var(--color-primary))]"
+                                                />
+                                                <span className="truncate" title={signal}>{signal}</span>
+                                            </label>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Loading de señales */}
+                            {loadingSignals && (
+                                <div className="lg:col-span-2 flex items-center gap-3 text-[hsl(var(--color-text-muted))]">
+                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                    <span className="text-sm">Cargando señales del horno...</span>
+                                </div>
+                            )}
+
+                            {/* Mensaje cuando no hay horno seleccionado */}
+                            {!rampFurnace && !loadingSignals && (
+                                <div className="lg:col-span-2 text-center py-4 text-[hsl(var(--color-text-muted))] text-sm">
+                                    Selecciona un horno para ver las señales disponibles
+                                </div>
+                            )}
+
+                            {/* Botón Ejecutar */}
+                            <div className="lg:col-span-2 flex justify-end">
+                                <button
+                                    onClick={handleRampAnalyze}
+                                    disabled={rampLoading || !rampFurnace || selectedSignals.length === 0}
+                                    className="btn btn-primary flex items-center gap-2"
+                                >
+                                    {rampLoading ? (
+                                        <>
+                                            <Loader2 className="w-4 h-4 animate-spin" />
+                                            Analizando...
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Play className="w-4 h-4" />
+                                            Ejecutar Análisis
+                                        </>
+                                    )}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Resultados */}
+                    {rampResult && (
+                        <motion.div
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            className="space-y-6"
+                        >
+                            {rampResult.success ? (
+                                <>
+                                    {/* Gráfico interactivo */}
+                                    <div className="card p-6">
+                                        <div className="flex items-center justify-between mb-4">
+                                            <h2 className="text-xl font-semibold">Gráfico de Análisis</h2>
+                                            <span className="text-sm text-[hsl(var(--color-text-muted))]">
+                                                {rampFurnace} · {selectedSignals.length} señale{selectedSignals.length !== 1 ? 's' : ''}
+                                            </span>
+                                        </div>
+                                        {rampResult.series ? (
+                                            <ThermalCycleChart
+                                                data={rampResult.series}
+                                                title={`Consulta Rampa - ${rampResult.horno}`}
+                                            />
+                                        ) : rampResult.grafico_base64 ? (
+                                            <div className="bg-[hsl(var(--color-bg-tertiary))] rounded-lg p-4">
+                                                <img
+                                                    src={`data:image/png;base64,${rampResult.grafico_base64}`}
+                                                    alt="Análisis Térmico"
+                                                    className="w-full h-auto"
+                                                />
+                                            </div>
+                                        ) : null}
+                                    </div>
+
+                                    {/* Tabla de datos de ciclos */}
+                                    {rampResult.ciclos && Object.keys(rampResult.ciclos).length > 0 && (
+                                        <div className="card p-6">
+                                            <h2 className="text-xl font-semibold mb-4">Datos de Ciclos por Señal</h2>
+                                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                                {Object.entries(rampResult.ciclos).map(([senal, datos]: [string, any]) => (
+                                                    <div
+                                                        key={senal}
+                                                        className="p-4 rounded-lg bg-[hsl(var(--color-bg-tertiary))] border border-[hsl(var(--color-border))] hover:border-[hsl(var(--color-border-hover))] transition-all"
+                                                    >
+                                                        <h3 className="font-semibold text-sm mb-3 truncate" title={senal}>{senal}</h3>
+                                                        <div className="space-y-2 text-sm">
+                                                            <div className="flex justify-between">
+                                                                <span className="text-[hsl(var(--color-text-muted))]">Temp. Máx:</span>
+                                                                <span className="font-semibold text-orange-400">{datos.max_temp?.toFixed(1)}°C</span>
+                                                            </div>
+                                                            <div className="flex justify-between">
+                                                                <span className="text-[hsl(var(--color-text-muted))]">Temp. Mín:</span>
+                                                                <span className="font-semibold text-blue-400">{datos.min_temp?.toFixed(1)}°C</span>
+                                                            </div>
+                                                            <div className="flex justify-between">
+                                                                <span className="text-[hsl(var(--color-text-muted))]">Ciclos:</span>
+                                                                <span className="font-semibold">{datos.duraciones?.length ?? 0}</span>
+                                                            </div>
+                                                            <div className="flex justify-between">
+                                                                <span className="text-[hsl(var(--color-text-muted))]">Tendencia:</span>
+                                                                <span className="font-semibold">{datos.tendencia_pendiente?.toFixed(4)}</span>
+                                                            </div>
+                                                            <div className="flex justify-between">
+                                                                <span className="text-[hsl(var(--color-text-muted))]">R²:</span>
+                                                                <span className="font-semibold">{datos.tendencia_r2?.toFixed(3)}</span>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+                                </>
+                            ) : (
+                                <div className="card p-6">
+                                    <div className="text-center py-12">
+                                        <div className="w-16 h-16 rounded-full bg-red-500/10 flex items-center justify-center mx-auto mb-4">
+                                            <Flame className="w-8 h-8 text-red-400" />
+                                        </div>
+                                        <h3 className="text-lg font-semibold mb-2">Error en el Análisis</h3>
+                                        <p className="text-[hsl(var(--color-text-secondary))]">
+                                            {rampResult.error || 'No se pudo completar el análisis'}
+                                        </p>
+                                    </div>
+                                </div>
+                            )}
+                        </motion.div>
+                    )}
+
+                    {/* Empty state */}
+                    {!rampResult && !rampLoading && (
+                        <div className="card p-12">
+                            <div className="text-center">
+                                <div className="w-20 h-20 rounded-full bg-gradient-to-br from-orange-500 to-red-500 flex items-center justify-center mx-auto mb-6">
+                                    <Flame className="w-10 h-10 text-white" />
+                                </div>
+                                <h3 className="text-xl font-semibold mb-2">Consulta de Rampa Térmica</h3>
+                                <p className="text-[hsl(var(--color-text-secondary))] mb-4 max-w-md mx-auto">
+                                    Selecciona el horno, el rango de fechas y las señales que deseas visualizar,
+                                    luego presiona <strong>Ejecutar Análisis</strong>.
+                                </p>
+                                <div className="flex items-center justify-center gap-8 text-sm text-[hsl(var(--color-text-muted))]">
+                                    <div className="flex items-center gap-2">
+                                        <Flame className="w-4 h-4" />
+                                        <span>Ciclos Térmicos</span>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <Calendar className="w-4 h-4" />
+                                        <span>Análisis Histórico</span>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <Clock className="w-4 h-4" />
+                                        <span>Filtro de Señales</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     )}
                 </>
             )}

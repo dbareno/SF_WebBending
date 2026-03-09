@@ -135,22 +135,14 @@ export default function Dashboard() {
                     </div>
                     <AlertTriangle className="w-6 h-6 text-yellow-400" />
                 </div>
-                <div className="space-y-3">
-                    <Alert
-                        type="warning"
-                        message="Buffer alcanzando capacidad máxima"
-                        time="Hace 5 minutos"
-                    />
-                    <Alert
-                        type="info"
-                        message="Ciclo de producción completado exitosamente"
-                        time="Hace 15 minutos"
-                    />
-                    <Alert
-                        type="warning"
-                        message="Temperatura del horno fuera de rango óptimo"
-                        time="Hace 23 minutos"
-                    />
+                <div className="flex flex-col items-center justify-center p-8 bg-[hsl(var(--color-bg-tertiary))] rounded-lg border border-dashed border-[hsl(var(--color-border))] text-center">
+                    <div className="w-12 h-12 rounded-full bg-yellow-500/10 flex items-center justify-center mb-4">
+                        <AlertTriangle className="w-6 h-6 text-yellow-500" />
+                    </div>
+                    <p className="text-lg font-semibold text-[hsl(var(--color-text))]">Servicio de Alertas en Desarrollo</p>
+                    <p className="text-sm text-[hsl(var(--color-text-muted))] mt-2 max-w-sm">
+                        Estamos trabajando en la integración de alertas inteligentes en tiempo real. Los datos históricos y críticos aparecerán aquí próximamente.
+                    </p>
                 </div>
             </div>
         </div>
