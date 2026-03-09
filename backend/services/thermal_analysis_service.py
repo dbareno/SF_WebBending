@@ -153,7 +153,8 @@ class ThermalAnalysisService:
         start_time: str,
         end_time: str,
         horno: str,
-        filtro_cabinas: Optional[str] = None
+        filtro_cabinas: Optional[str] = None,
+        señales_seleccionadas: Optional[List[str]] = None
     ) -> Tuple[Dict, plt.Figure, str]:
         """
         Función principal de análisis con cálculos completos de ciclos
@@ -163,6 +164,7 @@ class ThermalAnalysisService:
             end_time: Fin
             horno: Código del horno
             filtro_cabinas: Filtro opcional para cabinas específicas
+            señales_seleccionadas: Lista opcional de señales específicas a analizar
         
         Returns:
             Tuple (ciclos_dict, figura, horno, series_data)
@@ -176,6 +178,10 @@ class ThermalAnalysisService:
         señales = df['tabla'].unique()
         if filtro_cabinas:
             señales = [s for s in señales if filtro_cabinas.lower() in s.lower()]
+        # Filtrar por señales seleccionadas explícitamente (tiene precedencia)
+        if señales_seleccionadas and len(señales_seleccionadas) > 0:
+            señales = [s for s in señales if s in señales_seleccionadas]
+
         
         # Configurar gráfico
         fig, ax = plt.subplots(figsize=(9, 6))

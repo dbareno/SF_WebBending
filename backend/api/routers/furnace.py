@@ -24,6 +24,7 @@ class ThermalAnalysisRequest(BaseModel):
     start_time: str
     end_time: str
     filtro_cabinas: Optional[str] = None
+    señales_seleccionadas: Optional[List[str]] = None  # Filtro adicional de señales
 
 
 class ThermalAnalysisResponse(BaseModel):
@@ -57,7 +58,8 @@ async def analyze_thermal_cycles(request: ThermalAnalysisRequest):
             start_time=request.start_time,
             end_time=request.end_time,
             horno=request.horno,
-            filtro_cabinas=request.filtro_cabinas
+            filtro_cabinas=request.filtro_cabinas,
+            señales_seleccionadas=request.señales_seleccionadas
         )
         
         # Convertir figura a base64
@@ -227,6 +229,39 @@ async def analyze_cooling(request: ThermalAnalysisRequest):
         
     except Exception as e:
         api_logger.error(f"Error en análisis de enfriamiento: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/signals/{horno}")
+async def get_horno_signals(horno: str):
+    """
+    Retorna las señales disponibles para un horno de forma instantánea,
+    sin ejecutar queries pesados a la base de datos.
+    
+    Args:
+        horno: Código del horno (ej: 01-HCV001)
+    
+    Returns:
+        Lista de señales disponibles para el horno
+    """
+    try:
+        from backend.services.database_service import get_database_service
+        db_service = get_database_service()
+        signals = db_service.get_signals_for_horno(horno)
+        
+        if not signals:
+            raise HTTPException(status_code=404, detail=f"Horno no encontrado: {horno}")
+        
+        return {
+            "success": True,
+            "horno": horno,
+            "signals": signals,
+            "total": len(signals)
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        api_logger.error(f"Error obteniendo señales de {horno}: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
