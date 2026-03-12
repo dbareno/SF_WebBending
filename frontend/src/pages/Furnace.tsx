@@ -42,6 +42,7 @@ const BATCH_FURNACES = [
 const CONTINUOUS_FURNACES = [
     { id: '01-HCV001', name: 'Horno 1', hoursBack: 12 },
     { id: '01-HCV002', name: 'Horno 2', hoursBack: 24 },
+    { id: '01-HCV09',  name: 'Horno 9', hoursBack: 24 },
 ]
 
 // ─── Single-furnace chart card ───────────────────────────────────────────────

@@ -225,6 +225,23 @@ class DatabaseService:
             ) SELECT * FROM A WHERE (TIEMPO >= '{start_time}' AND TIEMPO <= '{end_time}')
             """
         
+        elif horno == '01-HCV09':
+            return f""" WITH A AS(
+            SELECT 'Curvado_TemperaturaControl' AS tabla, * FROM Hornos_9_Curvado_TemperaturaControl
+            UNION ALL SELECT 'Curvado_TemperaturaSetpoint' AS tabla, * FROM Hornos_9_Curvado_TemperaturaSetpoint
+            UNION ALL SELECT 'E1_TemperaturaControl' AS tabla, * FROM Hornos_9_E1_TemperaturaControl
+            UNION ALL SELECT 'E1_TemperaturaSetpoint' AS tabla, * FROM Hornos_9_E1_TemperaturaSetpoint
+            UNION ALL SELECT 'E2_TemperaturaControl' AS tabla, * FROM Hornos_9_E2_TemperaturaControl
+            UNION ALL SELECT 'E2_TemperaturaSetpoint' AS tabla, * FROM Hornos_9_E2_TemperaturaSetpoint
+            UNION ALL SELECT 'E3_TemperaturaControl' AS tabla, * FROM Hornos_9_E3_TemperaturaControl
+            UNION ALL SELECT 'E3_TemperaturaSetpoint' AS tabla, * FROM Hornos_9_E3_TemperaturaSetpoint
+            UNION ALL SELECT 'PC1_TemperaturaControl' AS tabla, * FROM Hornos_9_PC1_TemperaturaControl
+            UNION ALL SELECT 'PC1_TemperaturaSetpoint' AS tabla, * FROM Hornos_9_PC1_TemperaturaSetpoint
+            UNION ALL SELECT 'PC2_TemperaturaControl' AS tabla, * FROM Hornos_9_PC2_TemperaturaControl
+            UNION ALL SELECT 'PC2_TemperaturaSetpoint' AS tabla, * FROM Hornos_9_PC2_TemperaturaSetpoint
+            ) SELECT * FROM A WHERE (TIEMPO >= '{start_time}' AND TIEMPO <= '{end_time}')
+            """
+        
         return None
     
     def get_signals_for_horno(self, horno: str) -> List[str]:
@@ -282,6 +299,14 @@ class DatabaseService:
             '01-HCS03': [
                 'Zona1_TemperaturaControl', 'Zona1_TemperaturaSetpoint',
                 'Zona2_TemperaturaControl', 'Zona2_TemperaturaSetpoint',
+            ],
+            '01-HCV09': [
+                'Curvado_TemperaturaControl', 'Curvado_TemperaturaSetpoint',
+                'E1_TemperaturaControl', 'E1_TemperaturaSetpoint',
+                'E2_TemperaturaControl', 'E2_TemperaturaSetpoint',
+                'E3_TemperaturaControl', 'E3_TemperaturaSetpoint',
+                'PC1_TemperaturaControl', 'PC1_TemperaturaSetpoint',
+                'PC2_TemperaturaControl', 'PC2_TemperaturaSetpoint',
             ],
         }
         return HORNO_SIGNALS.get(horno, [])
