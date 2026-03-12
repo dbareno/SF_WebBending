@@ -145,7 +145,8 @@ const FURNACES = [
     { id: '01-HCV10', name: 'Horno de Curvado 10' },
     { id: '01-HCS01', name: 'Horno de Secado S1' },
     { id: '01-HCS02', name: 'Horno de Secado S2' },
-    { id: '01-HCS03', name: 'Horno de Secado S3' }
+    { id: '01-HCS03', name: 'Horno de Secado S3' },
+    { id: '01-HCV09', name: 'Horno de Curvado 9' },
 ]
 
 type AuditType = 'recipes' | 'cooling' | 'downtime' | 'stalled_pieces' | 'spc_variables' | 'consulta_rampa'
