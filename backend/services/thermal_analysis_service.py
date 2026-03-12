@@ -222,14 +222,16 @@ class ThermalAnalysisService:
                 gradientes = []
             
             # Calcular temperaturas de forma segura
-            try:
-                max_temp = float(np.nanmax(signal))
-            except:
+            valid_signal = signal[~np.isnan(signal)]
+            if len(valid_signal) > 0:
+                try:
+                    max_temp = float(np.max(valid_signal))
+                    min_temp = float(np.min(valid_signal))
+                except:
+                    max_temp = 0.0
+                    min_temp = 0.0
+            else:
                 max_temp = 0.0
-            
-            try:
-                min_temp = float(np.nanmin(signal))
-            except:
                 min_temp = 0.0
             
             # Calcular tendencias de forma segura
@@ -629,14 +631,16 @@ class ThermalAnalysisService:
                 gradientes = []
             
             # Calcular temperaturas de forma segura
-            try:
-                max_temp = float(np.nanmax(signal))
-            except:
+            valid_signal = signal[~np.isnan(signal)]
+            if len(valid_signal) > 0:
+                try:
+                    max_temp = float(np.max(valid_signal))
+                    min_temp = float(np.min(valid_signal))
+                except:
+                    max_temp = 0.0
+                    min_temp = 0.0
+            else:
                 max_temp = 0.0
-            
-            try:
-                min_temp = float(np.nanmin(signal))
-            except:
                 min_temp = 0.0
             
             # Calcular tendencias de forma segura
