@@ -8,7 +8,8 @@ import {
     Package,
     Database,
     ClipboardCheck,
-    PieChart
+    PieChart,
+    Camera
 } from 'lucide-react'
 
 const navigation = [
@@ -20,6 +21,7 @@ const navigation = [
     { name: 'Buffer', href: '/buffer', icon: Package },
     { name: 'Alertas', href: '/alerts', icon: AlertTriangle },
     { name: 'Power BI', href: '/powerbi', icon: PieChart },
+    { name: 'Curvado Autónomo', href: '/autonomous-bending', icon: Camera },
     { name: 'Configuración', href: '/settings', icon: Settings },
 ]
 
