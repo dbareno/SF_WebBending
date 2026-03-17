@@ -11,6 +11,7 @@ import PowerBI from './pages/PowerBI'
 import Buffer from './pages/Buffer'
 import RyRPlanta from './pages/RyRPlanta'
 import Alerts from './pages/Alerts'
+import AutonomousBending from './pages/AutonomousBending'
 
 function App() {
     return (
@@ -29,6 +30,7 @@ function App() {
                     <Route path="buffer" element={<Buffer />} />
                     <Route path="ryr-planta" element={<RyRPlanta />} />
                     <Route path="alerts" element={<Alerts />} />
+                    <Route path="autonomous-bending" element={<AutonomousBending />} />
                     <Route path="*" element={<Navigate to="/dashboard" replace />} />
                 </Route>
             </Routes>
