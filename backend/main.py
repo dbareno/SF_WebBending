@@ -105,8 +105,8 @@ from backend.api.routers import ryr
 app.include_router(ryr.router, prefix=f"{settings.API_PREFIX}/ryr", tags=["RyR Planta"])
 
 
-# app.include_router(vision.router, prefix="/api/vision", tags=["Vision System"])
-# app.include_router(analytics.router, prefix="/api/analytics", tags=["Analytics"])
+from backend.api.routers import vision
+app.include_router(vision.router, prefix=f"{settings.API_PREFIX}/vision", tags=["Vision System"])
 
 
 
