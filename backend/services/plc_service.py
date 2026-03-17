@@ -48,6 +48,16 @@ class PLCService:
         self.timeout = self.settings.PLC_TIMEOUT
         self.reconnect_interval = self.settings.PLC_RECONNECT_INTERVAL
         
+        # --- NUEVO: Histéresis y Seguridad ---
+        # Almacena el timestamp del último cambio por dirección
+        # { address: (last_value, last_change_time) }
+        self._hysteresis_storage: Dict[int, Tuple[bool, float]] = {}
+        self.MIN_STATE_TIME = 2.0  # Segundos mínimos entre cambios de estado
+        
+        # Dirección del Watchdog en el PLC (definir en settings o usar fija)
+        self.ADDR_WATCHDOG = 2552  # Ejemplo M502
+        self.last_watchdog_ping = 0
+        
         # Inicializar conexión
         self.connect()
     
@@ -140,22 +150,42 @@ class PLCService:
             log_plc_operation("READ_COIL", address, None, False)
             return None
     
-    def write_coil(self, address: int, value: bool) -> bool:
+    def write_coil(self, address: int, value: bool, bypass_hysteresis: bool = False) -> bool:
         """
-        Escribe un coil (DO) en el PLC
+        Escribe un coil (DO) en el PLC con protección de histéresis
         
         Args:
             address: Dirección Modbus
             value: Valor booleano a escribir
+            bypass_hysteresis: Si es True, ignora la regla de tiempo mínimo
         
         Returns:
-            True si la escritura fue exitosa
+            True si la escritura fue exitosa o si se bloqueó por histéresis
         """
         if not self._ensure_connection():
             return False
+            
+        now = time.time()
         
-        try:
-            with self._lock:
+        with self._lock:
+            # Check hysteresis
+            if not bypass_hysteresis and address in self._hysteresis_storage:
+                last_val, last_time = self._hysteresis_storage[address]
+                
+                # Si el valor es el mismo, no hacemos nada (optimización)
+                if last_val == value:
+                    return True
+                
+                # Si ha pasado poco tiempo, bloqueamos el cambio
+                elapsed = now - last_time
+                if elapsed < self.MIN_STATE_TIME:
+                    self.logger.warning(
+                        f"HYSTERESIS: Bloqueando cambio en {address} ({last_val} -> {value}). "
+                        f"Solo han pasado {elapsed:.2f}s de los {self.MIN_STATE_TIME}s requeridos."
+                    )
+                    return True # Retornamos True porque no es un "error" de conexión, sino una protección
+            
+            try:
                 result = self.client.write_coil(address, value)
                 
                 if result.isError():
@@ -163,13 +193,16 @@ class PLCService:
                     log_plc_operation("WRITE_COIL", address, value, False)
                     return False
                 
+                # Actualizar almacenamiento de histéresis
+                self._hysteresis_storage[address] = (value, now)
+                
                 log_plc_operation("WRITE_COIL", address, value, True)
                 return True
                 
-        except Exception as e:
-            self.logger.error(f"Excepción escribiendo coil {address}: {e}")
-            log_plc_operation("WRITE_COIL", address, value, False)
-            return False
+            except Exception as e:
+                self.logger.error(f"Excepción escribiendo coil {address}: {e}")
+                log_plc_operation("WRITE_COIL", address, value, False)
+                return False
     
     def read_holding_register(self, address: int, count: int = 1) -> Optional[List[int]]:
         """
@@ -289,6 +322,21 @@ class PLCService:
             True si la operación fue exitosa
         """
         return self.write_coil(self.ADDR_BREAK, activate)
+    
+    def send_watchdog_ping(self) -> bool:
+        """
+        Envía un pulso al Watchdog del hardware. 
+        Si el hardware no recibe este pulso periódicamente, entrará en Fail-Safe.
+        """
+        # Alternamos el valor para que el PLC detecte el cambio (toggle)
+        current_val = False
+        if self.ADDR_WATCHDOG in self._hysteresis_storage:
+            current_val = self._hysteresis_storage[self.ADDR_WATCHDOG][0]
+            
+        success = self.write_coil(self.ADDR_WATCHDOG, not current_val, bypass_hysteresis=True)
+        if success:
+            self.last_watchdog_ping = time.time()
+        return success
     
     # ========== VALIDACIÓN DE SEGURIDAD ==========
     
