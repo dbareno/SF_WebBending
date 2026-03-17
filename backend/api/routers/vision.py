@@ -22,30 +22,12 @@ router = APIRouter()
 from backend.services.bombas_bridge import get_bombas_bridge
 bridge = get_bombas_bridge()
 
-# Path to config file
-CONFIG_FILE = "backend/config/oven_config.json"
-
 class OvenConfig(BaseModel):
     thermal_thresholds: Dict[str, float]
     inertia: float
     safety_distances: Dict[str, float]
     heartbeat_timeout: int = 5
 
-def load_config():
-    if not os.path.exists(CONFIG_FILE):
-        default_config = {
-            "thermal_thresholds": {"min": 580, "max": 620},
-            "inertia": 1.5,
-            "safety_distances": {"min_fall": 1150, "max_fall": 1250},
-            "heartbeat_timeout": 5
-        }
-        os.makedirs(os.path.dirname(CONFIG_FILE), exist_ok=True)
-        with open(CONFIG_FILE, "w") as f:
-            json.dump(default_config, f, indent=4)
-        return default_config
-    
-    with open(CONFIG_FILE, "r") as f:
-        return json.load(f)
 
 @router.get("/status")
 async def get_vision_status():
@@ -95,14 +77,32 @@ async def get_latest_data():
 
 @router.get("/config")
 async def get_config():
-    return load_config()
+    """Proxy fetching config from SF_CurvadoBombas API"""
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            response = await client.get(f"{bridge.service_url}/vision/config")
+            if response.status_code == 200:
+                return response.json()
+    except Exception as e:
+        print(f"Error fetching config from vision service: {e}")
+    # Fallback default if offline
+    return {
+        "thermal_thresholds": {"min": 580, "max": 620},
+        "inertia": 1.5,
+        "safety_distances": {"min_fall": 1150, "max_fall": 1250},
+        "heartbeat_timeout": 5
+    }
 
 @router.post("/save_config")
 async def save_config(config: Dict = Body(...)):
+    """Proxy saving config to SF_CurvadoBombas API"""
     try:
-        with open(CONFIG_FILE, "w") as f:
-            json.dump(config, f, indent=4)
-        return {"success": True, "message": "Configuración guardada correctamente"}
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            response = await client.post(f"{bridge.service_url}/vision/save_config", json=config)
+            if response.status_code == 200:
+                return response.json()
+            else:
+                raise HTTPException(status_code=response.status_code, detail="Error from vision service")
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
