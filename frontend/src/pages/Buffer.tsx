@@ -15,6 +15,7 @@ import {
     ChevronRight
 } from 'lucide-react'
 import api from '../lib/api'
+import { MoldsReviewModal } from '../components/MoldsReviewModal'
 
 // Interfaces
 interface KPIs {
@@ -66,6 +67,7 @@ interface SmartPosicion {
     molde_curvado?: string
     es_compleja?: boolean
     cargue_tipo_compleja?: string
+    molde_disponible?: number
 }
 
 interface SmartCargue {
@@ -117,6 +119,7 @@ interface SmartResult {
     piezas_no_asignadas: SmartPieza[]
     piezas_excluidas: PiezaExcluida[]
     log_rechazos: LogRechazoEntry[]
+    inventario_moldes?: Record<string, { total: number; disponible: number }>
 }
 
 interface PiezaExcluida {
@@ -171,6 +174,12 @@ interface SmartBufferTabProps {
     rejectLog: LogRechazoEntry[]
     showRejectLog: boolean
     setShowRejectLog: React.Dispatch<React.SetStateAction<boolean>>
+    countdown: string
+    categoriaRechazo: string | null
+    setCategoriaRechazo: React.Dispatch<React.SetStateAction<string | null>>
+    // batch enable
+    onSmartResultUpdate: (result: SmartResult) => void
+    onOpenMoldsModal: () => void
 }
 
 function SmartBufferTab({
@@ -192,8 +201,186 @@ function SmartBufferTab({
     rejectLog,
     showRejectLog,
     setShowRejectLog,
-    setRejectError
+    setRejectError,
+    countdown,
+    categoriaRechazo,
+    setCategoriaRechazo,
+    onSmartResultUpdate,
+    onOpenMoldsModal,
 }: SmartBufferTabProps) {
+
+    const [selectedHornos, setSelectedHornos] = useState<string[]>([])
+    
+    // Estados para el filtro avanzado (Cargues)
+    const [filterAttr, setFilterAttr] = useState<string>('vehiculo')
+    const [filterSearch, setFilterSearch] = useState<string>('')
+    const [isDropdownOpen, setIsDropdownOpen] = useState(false)
+    const dropdownRef = React.useRef<HTMLDivElement>(null)
+
+    // Estados para el filtro de Piezas Sin Asignar (independientes)
+    const [selectedHornosPiezas, setSelectedHornosPiezas] = useState<string[]>([])
+    const [filterAttrPiezas, setFilterAttrPiezas] = useState<string>('vehiculo')
+    const [filterSearchPiezas, setFilterSearchPiezas] = useState<string>('')
+    const [isDropdownPiezasOpen, setIsDropdownPiezasOpen] = useState(false)
+    const dropdownPiezasRef = React.useRef<HTMLDivElement>(null)
+
+    // Estados para habilitación masiva
+    const [enableBatchSelected, setEnableBatchSelected] = useState<string[]>([])
+    const [enableBatchLoading, setEnableBatchLoading] = useState(false)
+
+    const handleEnableBatch = async (ordenes: string[]) => {
+        if (!ordenes.length) return
+        try {
+            setEnableBatchLoading(true)
+            const result = await api.post('/buffer/smart/enable-batch', { ordenes })
+            onSmartResultUpdate(result.data)
+            setEnableBatchSelected([])
+        } catch (err) {
+            console.error(err)
+            alert('Error al restaurar las piezas seleccionadas')
+        } finally {
+            setEnableBatchLoading(false)
+        }
+    }
+
+    const [acceptedCargues, setAcceptedCargues] = useState<number[]>([])
+    const [acceptLoading, setAcceptLoading] = useState<number | null>(null)
+
+    React.useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+                setIsDropdownOpen(false)
+            }
+            if (dropdownPiezasRef.current && !dropdownPiezasRef.current.contains(event.target as Node)) {
+                setIsDropdownPiezasOpen(false)
+            }
+        }
+        document.addEventListener('mousedown', handleClickOutside)
+        return () => document.removeEventListener('mousedown', handleClickOutside)
+    }, [])
+
+    const handleAcceptCargue = async (cargue: SmartCargue) => {
+        try {
+            setAcceptLoading(cargue.carro_id)
+            const payload = {
+                carro_id: cargue.carro_id,
+                id_cargue: cargue.id_cargue,
+                horno: cargue.horno,
+                piezas_cargue: Object.values(cargue.posiciones)
+                    .filter(p => p !== null)
+                    .map(p => {
+                        const pb = p!;
+                        const realDisp = smartResult?.inventario_moldes?.[pb.molde_curvado || '']?.disponible ?? pb.molde_disponible;
+                        return { ...pb, molde_disponible: realDisp };
+                    })
+            }
+            
+            await api.post('/buffer/smart/accept', payload)
+
+            setAcceptedCargues(prev => [...prev, cargue.carro_id])
+        } catch (err) {
+            console.error(err)
+            alert('Hubo un error al aceptar el cargue')
+        } finally {
+            setAcceptLoading(null)
+        }
+    }
+
+    const getUniqueOptions = (attr: string): string[] => {
+        if (!smartResult) return [];
+        const options = new Set<string>();
+        smartResult.cargues.forEach(c => {
+            Object.values(c.posiciones).forEach(p => {
+                if (!p) return;
+                let val = '';
+                if (attr === 'orden') val = p.orden;
+                else if (attr === 'molde') val = p.molde_curvado || '';
+                else if (attr === 'vehiculo') val = p.vehiculo || '';
+                else if (attr === 'tipo_pieza') val = String(p.tipo || p.tipo_pieza_cod || '');
+                else if (attr === 'nivel') val = String(p.nivel || '');
+                
+                if (val && val !== 'N/A' && val !== '—') options.add(val);
+            });
+        });
+        return Array.from(options).sort();
+    };
+
+    const currentOptions = React.useMemo(() => getUniqueOptions(filterAttr), [filterAttr, smartResult])
+    const filteredOptions = React.useMemo(() => {
+        if (!filterSearch) return currentOptions;
+        const lowerQ = filterSearch.toLowerCase();
+        return currentOptions.filter(o => o.toLowerCase().includes(lowerQ));
+    }, [currentOptions, filterSearch])
+
+    // --- Opciones y filtrado para Piezas Sin Asignar ---
+    const getUniqueOptionsPiezas = (attr: string): string[] => {
+        if (!smartResult) return [];
+        const options = new Set<string>();
+        smartResult.piezas_no_asignadas.forEach(p => {
+            let val = '';
+            if (attr === 'orden') val = p.orden;
+            else if (attr === 'vehiculo') val = p.vehiculo || '';
+            else if (attr === 'tipo_pieza') val = p.tipo || '';
+            else if (attr === 'nivel') val = String(p.nivel || '');
+            else if (attr === 'molde') val = p.molde_curvado || '';
+            if (val && val !== 'N/A' && val !== '—') options.add(val);
+        });
+        return Array.from(options).sort();
+    };
+    const currentOptionsPiezas = React.useMemo(() => getUniqueOptionsPiezas(filterAttrPiezas), [filterAttrPiezas, smartResult]);
+    const filteredOptionsPiezas = React.useMemo(() => {
+        if (!filterSearchPiezas) return currentOptionsPiezas;
+        return currentOptionsPiezas.filter(o => o.toLowerCase().includes(filterSearchPiezas.toLowerCase()));
+    }, [currentOptionsPiezas, filterSearchPiezas]);
+
+    const filteredPiezasNoAsignadas = React.useMemo(() => {
+        if (!smartResult) return [];
+        return smartResult.piezas_no_asignadas.filter(p => {
+            // Filtro de hornos: la pieza debe tener al menos uno de los hornos seleccionados
+            if (selectedHornosPiezas.length > 0) {
+                const hornos = p.hornos_validos || [];
+                if (!selectedHornosPiezas.some(h => hornos.includes(h))) return false;
+            }
+            // Filtro de atributo de texto
+            if (filterSearchPiezas.trim()) {
+                const q = filterSearchPiezas.toLowerCase();
+                let val = '';
+                if (filterAttrPiezas === 'orden') val = p.orden;
+                else if (filterAttrPiezas === 'vehiculo') val = p.vehiculo || '';
+                else if (filterAttrPiezas === 'tipo_pieza') val = p.tipo || '';
+                else if (filterAttrPiezas === 'nivel') val = String(p.nivel || '');
+                else if (filterAttrPiezas === 'molde') val = p.molde_curvado || '';
+                if (!val.toLowerCase().includes(q)) return false;
+            }
+            return true;
+        });
+    }, [smartResult, selectedHornosPiezas, filterSearchPiezas, filterAttrPiezas]);
+
+    const matchesAdvancedFilter = (c: SmartCargue) => {
+        if (!filterSearch.trim()) return true;
+
+        const query = filterSearch.toLowerCase();
+        
+        return Object.values(c.posiciones).some(p => {
+            if (!p) return false;
+            let val = '';
+            if (filterAttr === 'orden') val = p.orden;
+            else if (filterAttr === 'molde') val = p.molde_curvado || '';
+            else if (filterAttr === 'vehiculo') val = p.vehiculo || '';
+            else if (filterAttr === 'tipo_pieza') val = String(p.tipo || p.tipo_pieza_cod || '');
+            else if (filterAttr === 'nivel') val = String(p.nivel || '');
+            
+            return val.toLowerCase().includes(query);
+        });
+    };
+
+    const toggleHorno = (horno: string) => {
+        setSelectedHornos(prev =>
+            prev.includes(horno)
+                ? prev.filter(h => h !== horno)
+                : [...prev, horno]
+        )
+    }
 
     const openRejectModal = (cargue: SmartCargue) => {
         const init: Record<string, { checked: boolean; motivo: string }> = {}
@@ -251,11 +438,26 @@ function SmartBufferTab({
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-6">
+                        <button
+                            onClick={onOpenMoldsModal}
+                            className="flex items-center gap-2 bg-indigo-50 border border-indigo-200 text-indigo-700 px-3 py-1.5 rounded-lg hover:bg-indigo-100 transition shadow-sm"
+                            title="Revisar Herramentales Tipo M"
+                        >
+                            <Wrench className="w-4 h-4" />
+                            <span className="text-xs font-semibold">Herramentales M</span>
+                        </button>
+                        
+                        {countdown && (
+                            <div className="text-sm text-gray-500 font-medium">
+                                ⏱ <span className="mr-1">Tiempo restante para próxima actualización de CALENDARIO:</span>
+                                <span className="font-bold text-blue-600">{countdown}</span>
+                            </div>
+                        )}
                         {smartLoading && (
-                            <div className="flex items-center gap-3">
-                                <div className="animate-spin rounded-full h-5 w-5 border-t-2 border-b-2 border-blue-500" />
-                                <span className="text-sm text-gray-500">Calculando...</span>
+                            <div className="flex items-center gap-3 text-blue-600">
+                                <div className="animate-spin rounded-full h-4 w-4 border-t-2 border-b-2 border-current" />
+                                <span className="text-sm font-semibold italic">Calculando...</span>
                             </div>
                         )}
                     </div>
@@ -316,18 +518,59 @@ function SmartBufferTab({
                     {/* ── Piezas No Efectivas (piezas excluidas/rechazadas) ── */}
                     {(smartResult.piezas_excluidas?.length ?? 0) > 0 && (
                         <div className="bg-white rounded-xl shadow-sm border border-red-200">
-                            <div className="p-4 border-b border-red-100 flex items-center gap-2">
-                                <XCircle className="w-4 h-4 text-red-500" />
-                                <h3 className="font-semibold text-red-700">
-                                    Piezas No Efectivas ({smartResult.piezas_excluidas.length})
-                                </h3>
-                                <span className="ml-2 text-xs text-gray-400">— excluidas del armado. Marca el checkbox para re-habilitarlas.</span>
+                            <div className="p-4 border-b border-red-100 flex items-center justify-between flex-wrap gap-4">
+                                <div className="flex items-center gap-2">
+                                    <XCircle className="w-5 h-5 text-red-500" />
+                                    <h3 className="font-semibold text-red-700">
+                                        Piezas No Efectivas ({smartResult.piezas_excluidas.length})
+                                    </h3>
+                                    <span className="ml-2 text-xs text-gray-500 hidden sm:inline-block">— excluidas del armado. Marca el checkbox para re-habilitarlas.</span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    {enableBatchSelected.length > 0 ? (
+                                        <button
+                                            onClick={() => handleEnableBatch(enableBatchSelected)}
+                                            disabled={enableBatchLoading}
+                                            className="px-4 py-1.5 text-xs font-bold text-white bg-green-600 hover:bg-green-700 rounded-lg shadow-sm transition disabled:opacity-50 flex items-center gap-2"
+                                        >
+                                            {enableBatchLoading ? <RefreshCw className="w-3.5 h-3.5 animate-spin"/> : <CheckCircle className="w-3.5 h-3.5"/>}
+                                            Restaurar Seleccionadas ({enableBatchSelected.length})
+                                        </button>
+                                    ) : (
+                                        <button
+                                            onClick={() => handleEnableBatch(smartResult.piezas_excluidas.map(p => p.orden))}
+                                            disabled={enableBatchLoading}
+                                            className="px-4 py-1.5 text-xs font-semibold text-green-700 bg-green-50 hover:bg-green-100 border border-green-200 rounded-lg transition disabled:opacity-50 flex items-center gap-2"
+                                        >
+                                            {enableBatchLoading ? <RefreshCw className="w-3.5 h-3.5 animate-spin"/> : <RefreshCw className="w-3.5 h-3.5"/>}
+                                            Restaurar Todas
+                                        </button>
+                                    )}
+                                </div>
                             </div>
-                            <div className="overflow-auto max-h-56">
+                            <div className="overflow-auto max-h-56 relative">
+                                {enableBatchLoading && (
+                                    <div className="absolute inset-0 bg-white/50 backdrop-blur-[1px] z-20 flex items-center justify-center">
+                                        <RefreshCw className="w-6 h-6 animate-spin text-green-600" />
+                                    </div>
+                                )}
                                 <table className="w-full text-sm">
-                                    <thead className="bg-red-50 sticky top-0 z-10">
+                                    <thead className="bg-red-50 sticky top-0 z-10 shadow-sm">
                                         <tr className="text-left text-xs text-red-700 uppercase">
-                                            <th className="px-4 py-3 w-8"></th>
+                                            <th className="px-4 py-3 w-12 text-center">
+                                                <input
+                                                    type="checkbox"
+                                                    className="w-4 h-4 rounded accent-red-600 cursor-pointer"
+                                                    checked={enableBatchSelected.length === smartResult.piezas_excluidas.length && smartResult.piezas_excluidas.length > 0}
+                                                    onChange={(e) => {
+                                                        if (e.target.checked) {
+                                                            setEnableBatchSelected(smartResult.piezas_excluidas.map(p => p.orden))
+                                                        } else {
+                                                            setEnableBatchSelected([])
+                                                        }
+                                                    }}
+                                                />
+                                            </th>
                                             <th className="px-4 py-3">Orden</th>
                                             <th className="px-4 py-3">TOC</th>
                                             <th className="px-4 py-3">Vehículo</th>
@@ -336,60 +579,190 @@ function SmartBufferTab({
                                             <th className="px-4 py-3">Rechazada el</th>
                                         </tr>
                                     </thead>
-                                    <tbody>
-                                        {smartResult.piezas_excluidas.map((p, i) => (
-                                            <tr key={i} className="border-t border-red-50 hover:bg-red-50 transition">
-                                                <td className="px-4 py-2 text-center">
-                                                    <input
-                                                        type="checkbox"
-                                                        title="Habilitar esta pieza nuevamente"
-                                                        className="w-4 h-4 rounded accent-green-500 cursor-pointer"
-                                                        onChange={() => setEnableConfirm(p)}
-                                                        checked={false}
-                                                    />
-                                                </td>
-                                                <td className="px-4 py-2 font-mono font-bold text-gray-800">{p.orden}</td>
-                                                <td className="px-4 py-2">
-                                                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold whitespace-nowrap shadow-sm min-w-[50px] inline-block text-center ${getTOCColorClass(p.color_toc)}`}>
-                                                        {p.color_toc || 'N/A'}
-                                                    </span>
-                                                </td>
-                                                <td className="px-4 py-2 text-gray-600 max-w-[160px] truncate" title={p.vehiculo}>{p.vehiculo || '—'}</td>
-                                                <td className="px-4 py-2 text-gray-600 max-w-[160px] truncate" title={p.tipo_pieza}>{p.tipo_pieza || '—'}</td>
-                                                <td className="px-4 py-2 text-red-600 italic text-xs max-w-[200px] truncate" title={p.motivo_pieza || p.comentario_general}>
-                                                    {p.motivo_pieza || p.comentario_general || '—'}
-                                                </td>
-                                                <td className="px-4 py-2 text-gray-400 text-xs whitespace-nowrap">
-                                                    {p.timestamp_rechazo
-                                                        ? new Date(p.timestamp_rechazo).toLocaleString()
-                                                        : '—'}
-                                                </td>
-                                            </tr>
-                                        ))}
+                                    <tbody className={enableBatchLoading ? 'opacity-50 pointer-events-none' : ''}>
+                                        {smartResult.piezas_excluidas.map((p, i) => {
+                                            const isChecked = enableBatchSelected.includes(p.orden)
+                                            return (
+                                                <tr key={i} className={`border-t transition ${isChecked ? 'bg-red-100/50 border-red-200' : 'border-red-50 hover:bg-red-50'}`}>
+                                                    <td className="px-4 py-2 text-center cursor-pointer" onClick={() => {
+                                                        setEnableBatchSelected(prev => 
+                                                            prev.includes(p.orden) 
+                                                                ? prev.filter(o => o !== p.orden)
+                                                                : [...prev, p.orden]
+                                                        )
+                                                    }}>
+                                                        <input
+                                                            type="checkbox"
+                                                            className="w-4 h-4 rounded accent-red-600 cursor-pointer pointer-events-none"
+                                                            checked={isChecked}
+                                                            readOnly
+                                                        />
+                                                    </td>
+                                                    <td className="px-4 py-2 font-mono font-bold text-gray-800">{p.orden}</td>
+                                                    <td className="px-4 py-2">
+                                                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold whitespace-nowrap shadow-sm min-w-[50px] inline-block text-center ${getTOCColorClass(p.color_toc)}`}>
+                                                            {p.color_toc || 'N/A'}
+                                                        </span>
+                                                    </td>
+                                                    <td className="px-4 py-2 text-gray-600 max-w-[160px] truncate" title={p.vehiculo}>{p.vehiculo || '—'}</td>
+                                                    <td className="px-4 py-2 text-gray-600 max-w-[160px] truncate" title={p.tipo_pieza}>{p.tipo_pieza || '—'}</td>
+                                                    <td className="px-4 py-2 text-red-600 italic text-xs max-w-[200px] truncate" title={p.motivo_pieza || p.comentario_general}>
+                                                        {p.motivo_pieza || p.comentario_general || '—'}
+                                                    </td>
+                                                    <td className="px-4 py-2 text-gray-400 text-xs whitespace-nowrap">
+                                                        {p.timestamp_rechazo
+                                                            ? new Date(p.timestamp_rechazo).toLocaleString()
+                                                            : '—'}
+                                                    </td>
+                                                </tr>
+                                            )
+                                        })}
                                     </tbody>
                                 </table>
                             </div>
                         </div>
                     )}
 
+                    {/* ─── Controles de Filtros ─── */}
+                    <div className="flex flex-col xl:flex-row gap-4 justify-between bg-white p-3 rounded-xl shadow-sm border border-gray-100">
+                        {/* ── Filtro de Hornos (Izquierda) ── */}
+                        <div className="flex flex-wrap gap-2 items-center">
+                            <span className="text-sm font-semibold text-gray-600 mr-2 flex items-center gap-1">
+                                <LayoutList className="w-4 h-4" /> Filtro por Horno:
+                            </span>
+                            {Object.keys(HORNO_COLORS).map(horno => {
+                                const isSelected = selectedHornos.includes(horno);
+                                
+                                const baseClasses = HORNO_COLORS[horno] || 'bg-gray-100 text-gray-700';
+                                const textClass = baseClasses.split(' ').find(c => c.startsWith('text-')) || 'text-gray-700';
+                                const borderClass = textClass.replace('text-', 'border-');
+                                
+                                return (
+                                    <button
+                                        key={horno}
+                                        onClick={() => toggleHorno(horno)}
+                                        className={`px-3 py-1.5 text-[11px] font-bold uppercase rounded-full border-2 transition-all duration-200 ${
+                                            isSelected 
+                                                ? `${baseClasses} border-transparent shadow-sm scale-110` 
+                                                : `bg-white ${textClass} ${borderClass} hover:bg-gray-50 opacity-80 hover:opacity-100`
+                                        }`}
+                                    >
+                                        {horno}
+                                    </button>
+                                );
+                            })}
+                            {selectedHornos.length > 0 && (
+                                <button
+                                    onClick={() => setSelectedHornos([])}
+                                    className="ml-auto text-xs font-medium text-gray-500 hover:text-red-500 flex items-center gap-1 transition-colors px-2 py-1"
+                                >
+                                    <XCircle className="w-3.5 h-3.5" /> Limpiar hornos
+                                </button>
+                            )}
+                        </div>
+
+                        {/* ── Buscador Inteligente de Atributos (Derecha) ── */}
+                        <div className="flex items-center gap-2 relative" ref={dropdownRef}>
+                            <select
+                                value={filterAttr}
+                                onChange={(e) => {
+                                    setFilterAttr(e.target.value);
+                                    setFilterSearch('');
+                                }}
+                                className="text-sm border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 py-1.5 pl-3 pr-8 bg-gray-50 font-medium text-gray-700 hover:bg-gray-100 cursor-pointer"
+                            >
+                                <option value="vehiculo">Vehículo</option>
+                                <option value="orden">Nº Orden</option>
+                                <option value="molde">Molde</option>
+                                <option value="tipo_pieza">Tipo Pieza</option>
+                                <option value="nivel">Nivel AGP</option>
+                            </select>
+
+                            <div className="relative w-64">
+                                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                                <input
+                                    type="text"
+                                    placeholder={`Buscar ${filterAttr}...`}
+                                    className="w-full pl-9 pr-8 py-1.5 text-sm border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 outline-none"
+                                    value={filterSearch}
+                                    onChange={(e) => {
+                                        setFilterSearch(e.target.value);
+                                        setIsDropdownOpen(true);
+                                    }}
+                                    onFocus={() => setIsDropdownOpen(true)}
+                                />
+                                {filterSearch && (
+                                    <button
+                                        onClick={() => {
+                                            setFilterSearch('');
+                                            setIsDropdownOpen(false);
+                                        }}
+                                        className="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 hover:text-red-500"
+                                    >
+                                        <XCircle className="w-full h-full" />
+                                    </button>
+                                )}
+                            </div>
+
+                            {/* Dropdown de Coincidencias */}
+                            {isDropdownOpen && currentOptions.length > 0 && (
+                                <div className="absolute top-full left-[110px] right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-50 max-h-60 overflow-y-auto">
+                                    {filteredOptions.length === 0 ? (
+                                        <div className="px-4 py-3 text-sm text-gray-500 text-center">
+                                            No hay coincidencias para "{filterSearch}"
+                                        </div>
+                                    ) : (
+                                        filteredOptions.map((opt, idx) => (
+                                            <button
+                                                key={idx}
+                                                className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-700 transition-colors focus:bg-blue-50 outline-none"
+                                                onClick={() => {
+                                                    setFilterSearch(opt);
+                                                    setIsDropdownOpen(false);
+                                                }}
+                                            >
+                                                {opt}
+                                            </button>
+                                        ))
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
                     {/* ─── Cargues: Programado hoy + Cola futura ─── */}
                     {[
                         {
                             label: 'Cargues del Día',
                             emoji: '🗓️',
-                            items: smartResult.cargues.filter(c => c.estado === 'Programado hoy'),
+                            items: smartResult.cargues.filter(c => 
+                                c.estado === 'Programado hoy' && 
+                                !acceptedCargues.includes(c.carro_id) &&
+                                (selectedHornos.length === 0 || selectedHornos.includes(c.horno)) &&
+                                matchesAdvancedFilter(c)
+                            ),
                             headerCls: 'bg-green-50 border-green-200 text-green-800',
                         },
                         {
                             label: 'Cola Futura',
                             emoji: '⏳',
-                            items: smartResult.cargues.filter(c => c.estado === 'Pendiente'),
+                            items: smartResult.cargues.filter(c => 
+                                c.estado === 'Pendiente' && 
+                                !acceptedCargues.includes(c.carro_id) &&
+                                (selectedHornos.length === 0 || selectedHornos.includes(c.horno)) &&
+                                matchesAdvancedFilter(c)
+                            ),
                             headerCls: 'bg-amber-50 border-amber-200 text-amber-800',
                         },
                         {
                             label: 'Falta Molde',
                             emoji: '🛑',
-                            items: smartResult.cargues.filter(c => c.estado === 'Falta Molde'),
+                            items: smartResult.cargues.filter(c => 
+                                c.estado === 'Falta Molde' && 
+                                !acceptedCargues.includes(c.carro_id) &&
+                                (selectedHornos.length === 0 || selectedHornos.includes(c.horno)) &&
+                                matchesAdvancedFilter(c)
+                            ),
                             headerCls: 'bg-red-50 border-red-200 text-red-800',
                         },
                     ].map(grupo => grupo.items.length === 0 ? null : (
@@ -413,7 +786,6 @@ function SmartBufferTab({
                                             <th className="px-4 py-3">Piezas</th>
                                             <th className="px-4 py-3">SetArea</th>
                                             <th className="px-4 py-3">Composición</th>
-                                            <th className="px-4 py-3"></th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -441,22 +813,11 @@ function SmartBufferTab({
                                                     <td className="px-4 py-2 text-gray-600">{c.nombre}</td>
                                                     <td className="px-4 py-2 font-semibold">{c.num_piezas}</td>
                                                     <td className="px-4 py-2">{c.total_set_area.toFixed(3)}</td>
-                                                    <td className="px-4 py-2">
-                                                        <span className={`text-xs px-2 py-0.5 rounded-full ${c.composicion === 'CON_BORO' ? 'bg-orange-100 text-orange-700' : 'bg-gray-100 text-gray-600'}`}>{c.composicion || 'N/A'}</span>
-                                                    </td>
-                                                    <td className="px-4 py-2" onClick={(e) => e.stopPropagation()}>
-                                                        <button
-                                                            onClick={() => openRejectModal(c)}
-                                                            className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 transition"
-                                                        >
-                                                            <XCircle className="w-3.5 h-3.5" />
-                                                            Rechazar
-                                                        </button>
-                                                    </td>
+                                                    <td className="px-4 py-2 text-gray-500 font-mono text-xs">{c.composicion || '—'}</td>
                                                 </tr>
                                                 {expandedCargue === c.carro_id && (
                                                     <tr key={`exp-${c.carro_id}`}>
-                                                        <td colSpan={9} className="bg-slate-50 border-b">
+                                                        <td colSpan={8} className="bg-slate-50 border-b">
                                                             <div className="flex gap-6 p-4">
                                                                 <div className="flex-shrink-0">
                                                                     <p className="text-xs font-semibold text-gray-500 uppercase mb-2">Esquema – Cargue {c.id_cargue}</p>
@@ -468,7 +829,36 @@ function SmartBufferTab({
                                                                     />
                                                                 </div>
                                                                 <div className="flex-1 min-w-0">
-                                                                    <p className="text-xs font-semibold text-gray-500 uppercase mb-2">Órdenes de Producción</p>
+                                                                    <div className="flex items-center justify-between mb-2">
+                                                                        <p className="text-xs font-semibold text-gray-500 uppercase">Órdenes de Producción</p>
+                                                                        <div className="flex items-center gap-3">
+                                                                            <button
+                                                                                onClick={(e) => {
+                                                                                    e.stopPropagation()
+                                                                                    handleAcceptCargue(c)
+                                                                                }}
+                                                                                disabled={acceptLoading === c.carro_id}
+                                                                                className="flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-lg bg-green-500 text-white shadow-sm hover:bg-green-600 transition disabled:opacity-50"
+                                                                            >
+                                                                                {acceptLoading === c.carro_id ? (
+                                                                                    <div className="animate-spin rounded-full h-4 w-4 border-t-2 border-b-2 border-green-100" />
+                                                                                ) : (
+                                                                                    <CheckCircle className="w-4 h-4" />
+                                                                                )}
+                                                                                Aceptar Cargue
+                                                                            </button>
+                                                                            <button
+                                                                                onClick={(e) => {
+                                                                                    e.stopPropagation()
+                                                                                    openRejectModal(c)
+                                                                                }}
+                                                                                className="flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-lg bg-red-50 text-red-600 border border-red-200 shadow-sm hover:bg-red-100 transition"
+                                                                            >
+                                                                                <XCircle className="w-4 h-4" />
+                                                                                Comenzar Rechazo
+                                                                            </button>
+                                                                        </div>
+                                                                    </div>
                                                                     <table className="w-full text-xs border rounded-lg overflow-hidden">
                                                                         <thead className="bg-blue-100">
                                                                             <tr className="text-left text-blue-800 font-semibold uppercase text-[11px]">
@@ -479,6 +869,7 @@ function SmartBufferTab({
                                                                                 <th className="px-3 py-2">Vehículo / Referencia</th>
                                                                                 <th className="px-3 py-2">Nivel</th>
                                                                                 <th className="px-3 py-2">Molde</th>
+                                                                                <th className="px-3 py-2">Disp. Molde</th>
                                                                                 <th className="px-3 py-2">SetÁrea m²</th>
                                                                             </tr>
                                                                         </thead>
@@ -505,15 +896,37 @@ function SmartBufferTab({
                                                                                             <td className="px-3 py-1.5">
                                                                                                 <span className="bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded text-[10px]">Nvl {pieza.nivel}</span>
                                                                                             </td>
-                                                                                            <td className="px-3 py-1.5 text-gray-500 max-w-[150px] truncate" title={pieza.molde_curvado || ''}>
-                                                                                                {pieza.molde_curvado && pieza.molde_curvado !== 'N/A'
-                                                                                                    ? <span className="bg-purple-50 text-purple-700 px-1.5 py-0.5 rounded text-[10px] font-medium">{pieza.molde_curvado}</span>
-                                                                                                    : <span className="text-gray-300">—</span>}
+                                                                                            <td className="px-3 py-1.5 text-gray-500">
+                                                                                                {pieza.molde_curvado && pieza.molde_curvado !== 'N/A' ? (
+                                                                                                    <span className="bg-purple-50 text-purple-700 px-1.5 py-0.5 rounded text-[10px] font-medium">
+                                                                                                        {pieza.molde_curvado}
+                                                                                                    </span>
+                                                                                                ) : <span className="text-gray-300">—</span>}
                                                                                             </td>
+                                                                                            <td className="px-3 py-1.5">
+                                                                                                {pieza.molde_curvado && pieza.molde_curvado !== 'N/A' && (
+                                                                                                    (() => {
+                                                                                                        const inv = smartResult?.inventario_moldes?.[pieza.molde_curvado!];
+                                                                                                        if (!inv) return null;
+                                                                                                        const colorCls = inv.disponible === 0
+                                                                                                            ? 'text-red-600 font-bold'
+                                                                                                            : inv.disponible < inv.total
+                                                                                                                ? 'text-amber-600 font-semibold'
+                                                                                                                : 'text-green-600';
+                                                                                                        return (
+                                                                                                            <div className={`text-[11px] font-bold ${colorCls}`}>
+                                                                                                                {inv.disponible}/{inv.total}
+                                                                                                            </div>
+                                                                                                        );
+                                                                                                    })()
+                                                                                                )}
+                                                                                            </td>
+
+
                                                                                             <td className="px-3 py-1.5 font-mono">{pieza.set_area.toFixed(3)}</td>
                                                                                         </>
                                                                                     ) : (
-                                                                                        <td colSpan={7} className="px-3 py-1.5 text-gray-400 italic">Posición vacía</td>
+                                                                                        <td colSpan={8} className="px-3 py-1.5 text-gray-400 italic">Posición vacía</td>
                                                                                     )}
                                                                                 </tr>
                                                                             ))}
@@ -537,8 +950,86 @@ function SmartBufferTab({
                         <div className="bg-white rounded-xl shadow-sm">
                             <div className="p-4 border-b flex items-center gap-2">
                                 <AlertTriangle className="w-4 h-4 text-yellow-500" />
-                                <h3 className="font-semibold text-gray-700">Piezas Sin Asignar ({smartResult.piezas_no_asignadas.length})</h3>
+                                <h3 className="font-semibold text-gray-700">Piezas Sin Asignar ({filteredPiezasNoAsignadas.length}/{smartResult.piezas_no_asignadas.length})</h3>
                             </div>
+
+                            {/* ── Barra de filtros Piezas Sin Asignar ── */}
+                            <div className="flex flex-col xl:flex-row gap-3 justify-between bg-gray-50 px-4 py-3 border-b border-gray-100">
+                                {/* Filtro por Hornos */}
+                                <div className="flex flex-wrap gap-2 items-center">
+                                    <span className="text-xs font-semibold text-gray-500 mr-1 flex items-center gap-1"><LayoutList className="w-3.5 h-3.5" /> Hornos:</span>
+                                    {Object.keys(HORNO_COLORS).map(horno => {
+                                        const isSelected = selectedHornosPiezas.includes(horno);
+                                        const baseClasses = HORNO_COLORS[horno] || 'bg-gray-100 text-gray-700';
+                                        const textClass = baseClasses.split(' ').find(c => c.startsWith('text-')) || 'text-gray-700';
+                                        const borderClass = textClass.replace('text-', 'border-');
+                                        return (
+                                            <button
+                                                key={horno}
+                                                onClick={() => setSelectedHornosPiezas(prev =>
+                                                    prev.includes(horno) ? prev.filter(h => h !== horno) : [...prev, horno]
+                                                )}
+                                                className={`px-2.5 py-1 text-[10px] font-bold uppercase rounded-full border-2 transition-all duration-150 ${
+                                                    isSelected
+                                                        ? `${baseClasses} border-transparent shadow-sm scale-110`
+                                                        : `bg-white ${textClass} ${borderClass} opacity-70 hover:opacity-100`
+                                                }`}
+                                            >{horno}</button>
+                                        );
+                                    })}
+                                    {selectedHornosPiezas.length > 0 && (
+                                        <button onClick={() => setSelectedHornosPiezas([])}
+                                            className="ml-1 text-[10px] font-medium text-gray-400 hover:text-red-500 flex items-center gap-1">
+                                            <XCircle className="w-3 h-3" /> Limpiar
+                                        </button>
+                                    )}
+                                </div>
+
+                                {/* Buscador por Atributo */}
+                                <div className="flex items-center gap-2 relative" ref={dropdownPiezasRef}>
+                                    <select
+                                        value={filterAttrPiezas}
+                                        onChange={e => { setFilterAttrPiezas(e.target.value); setFilterSearchPiezas(''); }}
+                                        className="text-xs border-gray-300 rounded-lg shadow-sm py-1.5 pl-2 pr-6 bg-white font-medium text-gray-700 cursor-pointer"
+                                    >
+                                        <option value="vehiculo">Vehículo</option>
+                                        <option value="orden">Nº Orden</option>
+                                        <option value="molde">Molde</option>
+                                        <option value="tipo_pieza">Tipo Pieza</option>
+                                        <option value="nivel">Nivel AGP</option>
+                                    </select>
+                                    <div className="relative w-52">
+                                        <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
+                                        <input
+                                            type="text"
+                                            placeholder={`Buscar ${filterAttrPiezas}...`}
+                                            className="w-full pl-7 pr-7 py-1.5 text-xs border-gray-300 rounded-lg shadow-sm outline-none focus:border-blue-400"
+                                            value={filterSearchPiezas}
+                                            onChange={e => { setFilterSearchPiezas(e.target.value); setIsDropdownPiezasOpen(true); }}
+                                            onFocus={() => setIsDropdownPiezasOpen(true)}
+                                        />
+                                        {filterSearchPiezas && (
+                                            <button onClick={() => { setFilterSearchPiezas(''); setIsDropdownPiezasOpen(false); }}
+                                                className="absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 hover:text-red-500">
+                                                <XCircle className="w-full h-full" />
+                                            </button>
+                                        )}
+                                    </div>
+                                    {isDropdownPiezasOpen && currentOptionsPiezas.length > 0 && (
+                                        <div className="absolute top-full left-[104px] right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-50 max-h-52 overflow-y-auto">
+                                            {filteredOptionsPiezas.length === 0 ? (
+                                                <div className="px-3 py-2 text-xs text-gray-400">Sin coincidencias</div>
+                                            ) : filteredOptionsPiezas.map((opt, idx) => (
+                                                <button key={idx}
+                                                    className="w-full text-left px-3 py-1.5 text-xs text-gray-700 hover:bg-blue-50 hover:text-blue-700"
+                                                    onClick={() => { setFilterSearchPiezas(opt); setIsDropdownPiezasOpen(false); }}
+                                                >{opt}</button>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+
                             <div className="overflow-auto max-h-64">
                                 <table className="w-full text-xs">
                                     <thead className="bg-gray-50 sticky top-0 z-10 shadow-sm border-b border-gray-100">
@@ -555,7 +1046,7 @@ function SmartBufferTab({
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {smartResult.piezas_no_asignadas.slice(0, 100).map((p, i) => (
+                                        {filteredPiezasNoAsignadas.slice(0, 100).map((p, i) => (
                                             <tr key={i} className="border-b border-gray-50 hover:bg-gray-50/80 transition">
                                                 <td className="px-4 py-2 font-mono font-medium">{p.orden}</td>
                                                 <td className="px-4 py-2">
@@ -587,9 +1078,9 @@ function SmartBufferTab({
                                         ))}
                                     </tbody>
                                 </table>
-                                {smartResult.piezas_no_asignadas.length > 100 && (
+                                {filteredPiezasNoAsignadas.length > 100 && (
                                     <p className="text-center text-xs text-gray-400 py-3 font-medium bg-gray-50 sticky bottom-0 border-t">
-                                        Mostrando 100 de {smartResult.piezas_no_asignadas.length} piezas sin asignar
+                                        Mostrando 100 de {filteredPiezasNoAsignadas.length} piezas sin asignar
                                     </p>
                                 )}
                             </div>
@@ -721,159 +1212,313 @@ function SmartBufferTab({
             {/* ─── Modal de Rechazo ──────────────────────────────────────── */}
             {
                 rejectModal && (
-                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-                        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col">
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+                        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl h-[85vh] flex flex-col overflow-hidden">
                             {/* Header */}
-                            <div className="p-5 border-b flex items-center justify-between">
+                            <div className="px-6 py-4 border-b flex items-center justify-between shrink-0 bg-white">
                                 <div>
-                                    <h3 className="font-bold text-lg text-gray-800 flex items-center gap-2">
-                                        <XCircle className="w-5 h-5 text-red-500" />
+                                    <h3 className="font-bold text-xl text-gray-800 flex items-center gap-2">
+                                        <XCircle className="w-6 h-6 text-red-500" />
                                         Rechazar Cargue #{rejectModal.cargue.carro_id}
                                     </h3>
-                                    <p className="text-sm text-gray-500 mt-0.5">
-                                        {rejectModal.cargue.nombre} · Horno <span className="font-semibold">{rejectModal.cargue.horno?.toUpperCase()}</span>
+                                    <p className="text-sm text-gray-500 mt-1">
+                                        {rejectModal.cargue.nombre} · Horno <span className="font-semibold text-gray-700">{rejectModal.cargue.horno?.toUpperCase()}</span>
                                     </p>
                                 </div>
-                                <button onClick={() => setRejectModal(null)} className="text-gray-400 hover:text-gray-700 transition p-1">
-                                    <XCircle className="w-5 h-5" />
+                                <button onClick={() => setRejectModal(null)} className="text-gray-400 hover:text-gray-700 transition p-2 rounded-full hover:bg-gray-100">
+                                    <XCircle className="w-6 h-6" />
                                 </button>
                             </div>
 
-                            {/* Body (scrollable) */}
-                            <div className="overflow-y-auto flex-1 p-5 space-y-5">
-                                {/* Comentario general */}
-                                <div>
-                                    <label className="block text-sm font-semibold text-gray-700 mb-1">
-                                        Comentario general del cargue
-                                        <span className="text-gray-400 font-normal ml-1">(deja las piezas sin marcar para rechazo total)</span>
-                                    </label>
-                                    <textarea
-                                        value={rejectModal.comentarioGeneral}
-                                        onChange={e => setRejectModal(prev => prev ? { ...prev, comentarioGeneral: e.target.value } : prev)}
-                                        rows={3}
-                                        placeholder="Ej: No está disponible el molde / Mantenimiento del horno / Restricción operativa temporal..."
-                                        className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm resize-none focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-300"
-                                    />
+                            {/* Split Layout Body */}
+                            <div className="flex-1 flex overflow-hidden">
+                                
+                                {/* 📱 LEFT COLUMN: Visual Context (60%) */}
+                                <div className="w-[55%] bg-slate-50 border-r border-gray-200 flex flex-col">
+                                    <div className="px-6 py-4 border-b border-gray-200 bg-slate-100/50">
+                                        <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider flex items-center gap-2">
+                                            <LayoutList className="w-4 h-4" />
+                                            Vista Visual del Cargue
+                                        </h4>
+                                    </div>
+                                    <div className="flex-1 overflow-y-auto p-6">
+                                        <div className="flex flex-col gap-6">
+                                            {/* Imagen del Esquema */}
+                                            <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col items-center">
+                                                <p className="text-xs font-bold text-gray-500 uppercase mb-3 self-start">Esquema – Cargue {rejectModal.cargue.id_cargue}</p>
+                                                <img
+                                                    src={`/cargues_img/Cargue${rejectModal.cargue.id_cargue}_comp.jpg`}
+                                                    alt={`Esquema Cargue ${rejectModal.cargue.id_cargue}`}
+                                                    className="w-full max-h-64 rounded-lg object-contain bg-slate-50"
+                                                    onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
+                                                />
+                                            </div>
+
+                                            {/* Tabla de Órdenes */}
+                                            <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                                                <div className="bg-slate-50 px-4 py-3 border-b border-gray-200">
+                                                    <p className="text-xs font-bold text-gray-500 uppercase">Órdenes de Producción</p>
+                                                </div>
+                                                <div className="overflow-x-auto">
+                                                    <table className="w-full text-xs text-left">
+                                                        <thead className="bg-slate-50/50">
+                                                            <tr className="text-slate-500 font-semibold uppercase text-[10px] border-b border-gray-100">
+                                                                <th className="px-3 py-2">Pos.</th>
+                                                                <th className="px-3 py-2">Orden</th>
+                                                                <th className="px-3 py-2">TOC</th>
+                                                                <th className="px-3 py-2">Vehículo</th>
+                                                                <th className="px-3 py-2">Molde</th>
+                                                                <th className="px-3 py-2">Disp.</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody className="divide-y divide-gray-100">
+                                                            {Object.entries(rejectModal.cargue.posiciones).map(([pos, pieza]) => {
+                                                                const isRejected = pieza ? rejectModal.piezasSeleccionadas[pieza.orden]?.checked : false;
+                                                                return (
+                                                                    <tr key={pos} className={`${isRejected ? 'bg-red-50/30' : ''} ${!pieza ? 'opacity-40 bg-gray-50' : 'hover:bg-slate-50'} transition-colors`}>
+                                                                        <td className={`px-3 py-2 font-bold ${isRejected ? 'text-red-600' : 'text-slate-600'}`}>{pos}</td>
+                                                                        {pieza ? (
+                                                                            <>
+                                                                                <td className="px-3 py-2 font-mono font-semibold">{pieza.orden}</td>
+                                                                                <td className="px-3 py-2">
+                                                                                    <span className={`px-1.5 py-0.5 rounded text-[9px] uppercase font-bold tracking-wide ${getTOCColorClass(pieza.color_toc)}`}>{pieza.color_toc}</span>
+                                                                                </td>
+                                                                                <td className="px-3 py-2 max-w-[120px] truncate" title={pieza.vehiculo}>{pieza.vehiculo}</td>
+                                                                                <td className="px-3 py-2" title={pieza.molde_curvado || ''}>{pieza.molde_curvado || 'N/A'}</td>
+                                                                                <td className="px-3 py-2">
+                                                                                    {(() => {
+                                                                                        if (!pieza.molde_curvado || pieza.molde_curvado === 'N/A') return <span className="text-slate-300">—</span>;
+                                                                                        const inv = smartResult?.inventario_moldes?.[pieza.molde_curvado];
+                                                                                        if (!inv) return <span className="text-slate-400">-</span>;
+                                                                                        const colorCls = inv.disponible <= 0 
+                                                                                            ? 'text-red-500' 
+                                                                                            : inv.disponible <= 5 
+                                                                                                ? 'text-amber-500' 
+                                                                                                : 'text-emerald-500';
+                                                                                        return (
+                                                                                            <span className={`font-bold ${colorCls}`}>
+                                                                                                {inv.disponible > 9000 ? '-' : `${inv.disponible}/${inv.total}`}
+                                                                                            </span>
+                                                                                        );
+                                                                                    })()}
+                                                                                </td>
+                                                                            </>
+                                                                        ) : (
+                                                                            <td colSpan={5} className="px-3 py-2 text-slate-400 italic">Posición Vacía</td>
+                                                                        )}
+                                                                    </tr>
+                                                                );
+                                                            })}
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
 
-                                {/* Piezas */}
-                                <div>
-                                    <p className="text-sm font-semibold text-gray-700 mb-2">
-                                        Piezas del cargue
-                                        <span className="text-gray-400 font-normal ml-1">— marca las que son inválidas específicamente</span>
-                                    </p>
-                                    <div className="border rounded-lg overflow-hidden">
-                                        <table className="w-full text-xs">
-                                            <thead className="bg-gray-100">
-                                                <tr className="text-left text-gray-600 uppercase text-[11px]">
-                                                    <th className="px-3 py-2 w-8"></th>
-                                                    <th className="px-3 py-2">Pos.</th>
-                                                    <th className="px-3 py-2">Orden</th>
-                                                    <th className="px-3 py-2">Tipo</th>
-                                                    <th className="px-3 py-2">TOC</th>
-                                                    <th className="px-3 py-2">Vehículo</th>
-                                                    <th className="px-3 py-2 min-w-[160px]">Motivo de rechazo</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
+                                {/* ✍️ RIGHT COLUMN: Action Form (45%) */}
+                                <div className="w-[45%] flex flex-col bg-white">
+                                    <div className="flex-1 overflow-y-auto p-6 space-y-8">
+                                        
+                                        {/* Step 1: Piece Selection */}
+                                        <div className="space-y-4">
+                                            <div>
+                                                <h4 className="text-sm font-bold text-gray-800 flex items-center gap-2">
+                                                    <span className="w-5 h-5 rounded-full bg-slate-800 text-white flex items-center justify-center text-xs shadow-sm">1</span>
+                                                    Selección de Piezas
+                                                </h4>
+                                                <p className="text-xs text-slate-500 mt-1 ml-7">Seleccione si solo quiere rechazar una o varias piezas del cargue, si es el cargue completo deje la selección en blanco.</p>
+                                            </div>
+                                            
+                                            <div className="ml-7 space-y-2.5">
                                                 {Object.entries(rejectModal.cargue.posiciones).map(([pos, pieza]) => {
                                                     if (!pieza) return null
                                                     const sel = rejectModal.piezasSeleccionadas[pieza.orden]
                                                     return (
-                                                        <tr key={pos} className={`border-t ${sel?.checked ? 'bg-red-50' : 'bg-white'}`}>
-                                                            <td className="px-3 py-2 text-center">
-                                                                <input
-                                                                    type="checkbox"
-                                                                    checked={sel?.checked || false}
-                                                                    onChange={e => setRejectModal(prev => {
-                                                                        if (!prev) return prev
-                                                                        return {
-                                                                            ...prev,
-                                                                            piezasSeleccionadas: {
-                                                                                ...prev.piezasSeleccionadas,
-                                                                                [pieza.orden]: { ...sel, checked: e.target.checked }
-                                                                            }
+                                                        <label 
+                                                            key={pos} 
+                                                            className={`flex items-start gap-3 p-3 rounded-xl border transition-all cursor-pointer ${sel?.checked ? 'border-red-400 bg-red-50/50 ring-1 ring-red-200' : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'}`}
+                                                        >
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={sel?.checked || false}
+                                                                onChange={e => setRejectModal(prev => {
+                                                                    if (!prev) return prev
+                                                                    return {
+                                                                        ...prev,
+                                                                        piezasSeleccionadas: {
+                                                                            ...prev.piezasSeleccionadas,
+                                                                            [pieza.orden]: { ...sel, checked: e.target.checked }
                                                                         }
-                                                                    })}
-                                                                    className="rounded accent-red-500 w-4 h-4"
-                                                                />
-                                                            </td>
-                                                            <td className="px-3 py-2 font-bold text-blue-700">{pos}</td>
-                                                            <td className="px-3 py-2 font-mono font-semibold">{pieza.orden}</td>
-                                                            <td className="px-3 py-2 text-gray-600 max-w-[120px] truncate" title={pieza.tipo}>{pieza.tipo}</td>
-                                                            <td className="px-3 py-2">
-                                                                <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${getTOCColorClass(pieza.color_toc)}`}>
-                                                                    {pieza.color_toc || 'N/A'}
-                                                                </span>
-                                                            </td>
-                                                            <td className="px-3 py-2 max-w-[140px] truncate text-gray-600" title={typeof pieza.vehiculo === 'string' ? pieza.vehiculo : ''}>
-                                                                {pieza.vehiculo}
-                                                            </td>
-                                                            <td className="px-3 py-2">
-                                                                <input
-                                                                    type="text"
-                                                                    disabled={!sel?.checked}
-                                                                    value={sel?.motivo || ''}
-                                                                    onChange={e => setRejectModal(prev => {
-                                                                        if (!prev) return prev
-                                                                        return {
-                                                                            ...prev,
-                                                                            piezasSeleccionadas: {
-                                                                                ...prev.piezasSeleccionadas,
-                                                                                [pieza.orden]: { ...sel, motivo: e.target.value }
+                                                                    }
+                                                                })}
+                                                                className="mt-1 w-4 h-4 rounded border-gray-300 text-red-500 focus:ring-red-500 transition-all cursor-pointer accent-red-500"
+                                                            />
+                                                            <div className="flex-1">
+                                                                <div className="flex justify-between items-center">
+                                                                    <span className="font-bold text-sm text-gray-800">Posición {pos}</span>
+                                                                    <span className="text-xs font-mono font-medium text-gray-500">Ord: {pieza.orden}</span>
+                                                                </div>
+                                                                
+                                                                {/* Optional inline reason when checked */}
+                                                                <div className={`overflow-hidden transition-all duration-300 ${sel?.checked ? 'max-h-20 mt-2 opacity-100' : 'max-h-0 opacity-0'}`}>
+                                                                    <input
+                                                                        type="text"
+                                                                        value={sel?.motivo || ''}
+                                                                        onChange={e => setRejectModal(prev => {
+                                                                            if (!prev) return prev
+                                                                            return {
+                                                                                ...prev,
+                                                                                piezasSeleccionadas: {
+                                                                                    ...prev.piezasSeleccionadas,
+                                                                                    [pieza.orden]: { ...sel, motivo: e.target.value }
+                                                                                }
                                                                             }
-                                                                        }
-                                                                    })}
-                                                                    placeholder="Ej: sin molde, dañada..."
-                                                                    className="w-full border border-gray-200 rounded px-2 py-1 text-xs disabled:bg-gray-50 disabled:text-gray-300 focus:outline-none focus:border-red-300"
-                                                                />
-                                                            </td>
-                                                        </tr>
+                                                                        })}
+                                                                        placeholder="Motivo (opcional)..."
+                                                                        className="w-full text-xs px-2.5 py-1.5 border border-red-200 rounded-md focus:outline-none focus:border-red-400 focus:ring-1 focus:ring-red-300 bg-white shadow-sm"
+                                                                        onClick={e => e.stopPropagation()}
+                                                                    />
+                                                                </div>
+                                                            </div>
+                                                        </label>
                                                     )
                                                 })}
-                                            </tbody>
-                                        </table>
+                                            </div>
+                                        </div>
+
+                                        <div className="h-px bg-slate-100 w-full ml-7" />
+
+                                        {/* Step 2: Category Selector */}
+                                        <div className="space-y-4">
+                                            <div>
+                                                <h4 className="text-sm font-bold text-gray-800 flex items-center gap-2">
+                                                    <span className="w-5 h-5 rounded-full bg-slate-800 text-white flex items-center justify-center text-xs shadow-sm">2</span>
+                                                    Categoría Principal <span className="text-red-500">*</span>
+                                                </h4>
+                                                <p className="text-xs text-slate-500 mt-1 ml-7">Las opciones cambian según si el rechazo es total o parcial.</p>
+                                            </div>
+
+                                            <div className="ml-7">
+                                                {(() => {
+                                                    const hayPiezasMarcadas = Object.values(rejectModal.piezasSeleccionadas).some(v => v.checked)
+                                                    const esParcial = hayPiezasMarcadas
+                                                    const opcionesTotal = [
+                                                        { value: 'HORNO_INCORRECTO', label: 'Horno incorrecto', desc: 'El cargue es válido pero no en este horno' },
+                                                        { value: 'PIEZAS_INCOMPATIBLES', label: 'Piezas incompatibles', desc: 'Dureza, espesor o nivel erróneos' },
+                                                        { value: 'TIPO_CARGUE_INCORRECTO', label: 'Tipo cargue erróneo', desc: 'La plantilla/estructura no aplica' },
+                                                        { value: 'PRIORIDAD_INCORRECTA', label: 'Prioridad incorrecta', desc: 'Hay otras piezas más urgentes' },
+                                                        { value: 'OTRO', label: 'Otro', desc: 'Describe en el comentario' },
+                                                    ]
+                                                    const opcionesParcial = [
+                                                        { value: 'MOLDE_NO_DISPONIBLE', label: 'Molde no disponible', desc: 'Falta molde, en uso o dañado' },
+                                                        { value: 'POSICION_INCORRECTA', label: 'Posición incorrecta', desc: 'Pieza válida, pero mala posición' },
+                                                        { value: 'PIEZA_FUERA_DE_ESTADO', label: 'Fuera de estado', desc: 'Ya procesada o no debería estar aquí' },
+                                                        { value: 'DEFECTO_PIEZA', label: 'Defecto en pieza', desc: 'Problema físico en planta' },
+                                                        { value: 'OTRO', label: 'Otro', desc: 'Describe en el comentario' },
+                                                    ]
+                                                    const opciones = esParcial ? opcionesParcial : opcionesTotal
+                                                    
+                                                    return (
+                                                        <div className="grid grid-cols-1 gap-2">
+                                                            {opciones.map(op => (
+                                                                <label key={op.value} className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all ${categoriaRechazo === op.value ? 'border-red-500 ring-1 ring-red-200 bg-red-50/30' : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'}`}>
+                                                                    <div className="mt-0.5 relative flex items-center justify-center">
+                                                                        <input
+                                                                            type="radio"
+                                                                            name="categoria_rechazo"
+                                                                            value={op.value}
+                                                                            checked={categoriaRechazo === op.value}
+                                                                            onChange={() => setCategoriaRechazo(op.value)}
+                                                                            className="w-4 h-4 text-red-600 focus:ring-red-500 border-gray-300 cursor-pointer accent-red-600"
+                                                                        />
+                                                                    </div>
+                                                                    <div className="flex-1">
+                                                                        <span className={`block text-sm font-bold ${categoriaRechazo === op.value ? 'text-red-700' : 'text-gray-800'}`}>{op.label}</span>
+                                                                        <span className="block text-xs text-slate-500 mt-0.5">{op.desc}</span>
+                                                                    </div>
+                                                                </label>
+                                                            ))}
+                                                        </div>
+                                                    )
+                                                })()}
+                                            </div>
+                                        </div>
+
+                                        <div className="h-px bg-slate-100 w-full ml-7" />
+
+                                        {/* Step 3: Global Comment */}
+                                        <div className="space-y-3">
+                                            <div>
+                                                <h4 className="text-sm font-bold text-gray-800 flex items-center gap-2">
+                                                    <span className="w-5 h-5 rounded-full bg-slate-800 text-white flex items-center justify-center text-xs shadow-sm">3</span>
+                                                    Comentarios Adicionales
+                                                    {categoriaRechazo === 'OTRO' && <span className="text-red-500 text-[10px] font-bold rounded bg-red-100 border border-red-200 px-1.5 py-0.5 ml-2">REQUERIDO</span>}
+                                                </h4>
+                                            </div>
+                                            <div className="ml-7">
+                                                <textarea
+                                                    value={rejectModal.comentarioGeneral}
+                                                    onChange={e => setRejectModal(prev => prev ? { ...prev, comentarioGeneral: e.target.value } : prev)}
+                                                    rows={3}
+                                                    placeholder={categoriaRechazo === 'OTRO'
+                                                        ? 'Por favor, describe detalladamente el motivo del rechazo...'
+                                                        : 'Detalles adicionales o contexto operativo (opcional)...'}
+                                                    className={`w-full border rounded-xl px-4 py-3 text-sm resize-none focus:outline-none focus:ring-2 transition-all shadow-sm ${categoriaRechazo === 'OTRO' && !rejectModal.comentarioGeneral.trim() ? 'border-red-300 focus:border-red-400 focus:ring-red-200 bg-red-50/10' : 'border-gray-200 focus:border-blue-500 focus:ring-blue-100'}`}
+                                                />
+                                            </div>
+                                        </div>
+
+                                        {/* Error Alert */}
+                                        {rejectError && (
+                                            <div className="ml-7 bg-red-50 border border-red-200 rounded-xl p-4 flex items-start gap-3 shadow-sm">
+                                                <XCircle className="w-5 h-5 text-red-500 mt-0.5 shrink-0" />
+                                                <p className="text-xs text-red-700 font-medium leading-relaxed">{rejectError}</p>
+                                            </div>
+                                        )}
+                                        
+                                        {/* Validation helper message */}
+                                        {!categoriaRechazo && (
+                                            <div className="ml-7 px-3 py-2 bg-amber-50 rounded-lg border border-amber-200 flex items-center justify-center">
+                                                <p className="text-xs text-amber-700 font-medium">👈 Selecciona una categoría para continuar.</p>
+                                            </div>
+                                        )}
+
                                     </div>
-                                    <p className="text-xs text-gray-400 mt-1">
-                                        Si no seleccionas ninguna pieza → rechazo <strong>TOTAL</strong> del cargue (todas las piezas se excluyen).
-                                    </p>
+
+                                    {/* Action Footer */}
+                                    <div className="p-5 border-t border-gray-200 bg-slate-50 flex items-center justify-between shrink-0 rounded-br-2xl">
+                                        <button
+                                            onClick={() => {
+                                                setRejectModal(null)
+                                                setCategoriaRechazo(null)
+                                            }}
+                                            disabled={rejectLoading}
+                                            className="px-5 py-2.5 text-sm font-bold text-slate-600 hover:text-slate-900 transition disabled:opacity-50"
+                                        >
+                                            Cancelar
+                                        </button>
+                                        <button
+                                            onClick={handleConfirmRechazo}
+                                            disabled={rejectLoading || !categoriaRechazo || (categoriaRechazo === 'OTRO' && !rejectModal.comentarioGeneral.trim())}
+                                            className="flex items-center gap-2 px-6 py-2.5 text-sm font-bold text-white bg-red-600 hover:bg-red-700 rounded-xl transition-all shadow-md active:shadow-sm disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-md disabled:bg-gray-400"
+                                        >
+                                            {rejectLoading ? (
+                                                <>
+                                                    <div className="animate-spin rounded-full h-4 w-4 border-2 border-white/30 border-t-white" />
+                                                    Procesando...
+                                                </>
+                                            ) : (
+                                                <>
+                                                    Confirmar y Recalcular
+                                                    <ChevronRight className="w-4 h-4" />
+                                                </>
+                                            )}
+                                        </button>
+                                    </div>
                                 </div>
 
-                                {/* Error */}
-                                {rejectError && (
-                                    <div className="bg-red-50 border border-red-200 rounded-lg p-3 flex items-start gap-2">
-                                        <XCircle className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
-                                        <p className="text-xs text-red-600">{rejectError}</p>
-                                    </div>
-                                )}
-                            </div>
-
-                            {/* Footer */}
-                            <div className="p-4 border-t flex items-center justify-end gap-3 bg-gray-50 rounded-b-2xl">
-                                <button
-                                    onClick={() => setRejectModal(null)}
-                                    disabled={rejectLoading}
-                                    className="px-4 py-2 text-sm font-semibold text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-100 transition disabled:opacity-50"
-                                >
-                                    Cancelar
-                                </button>
-                                <button
-                                    onClick={handleConfirmRechazo}
-                                    disabled={rejectLoading}
-                                    className="flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg transition shadow-sm disabled:opacity-60"
-                                >
-                                    {rejectLoading ? (
-                                        <>
-                                            <div className="animate-spin rounded-full h-4 w-4 border-t-2 border-b-2 border-white" />
-                                            Recalculando...
-                                        </>
-                                    ) : (
-                                        <>
-                                            <XCircle className="w-4 h-4" />
-                                            Confirmar Rechazo y Recalcular
-                                        </>
-                                    )}
-                                </button>
                             </div>
                         </div>
                     </div>
@@ -926,7 +1571,6 @@ export default function Buffer() {
         'Gris': '#9ca3af'
     }
 
-    // --- Smart Buffer State (Lifted) ---
     const [smartLoading, setSmartLoading] = useState(false)
     const [smartResult, setSmartResult] = useState<SmartResult | null>(null)
     const [smartError, setSmartError] = useState<string | null>(null)
@@ -938,6 +1582,61 @@ export default function Buffer() {
     const [showRejectLog, setShowRejectLog] = useState(false)
     const [enableConfirm, setEnableConfirm] = useState<PiezaExcluida | null>(null)
     const [enableLoading, setEnableLoading] = useState(false)
+    const [categoriaRechazo, setCategoriaRechazo] = useState<string | null>(null)
+    const [isMoldsModalOpen, setIsMoldsModalOpen] = useState(false)
+
+    // ── Auto-refresh: ejecuta el buffer cada hora en el minuto :20 ──────────
+    const [nextAutoRun, setNextAutoRun] = useState<Date | null>(null)
+    const [countdown, setCountdown] = useState('')
+    const autoRunRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+
+    // Calcula la fecha del próximo HH:20:00
+    const getNextScheduledTime = () => {
+        const now = new Date()
+        const next = new Date(now)
+        next.setSeconds(0, 0)
+        next.setMinutes(20)
+        if (next <= now) next.setHours(next.getHours() + 1)
+        return next
+    }
+
+    // Programa la ejecución en cascade (evita drift de setInterval)
+    const scheduleNext = React.useCallback((runFn: () => void) => {
+        const target = getNextScheduledTime()
+        setNextAutoRun(target)
+        const delay = target.getTime() - Date.now()
+        autoRunRef.current = setTimeout(() => {
+            runFn()
+            scheduleNext(runFn)   // re-programa para la próxima hora
+        }, delay)
+    }, [])
+
+    // Lanzar programación al montar; limpiar al desmontar
+    useEffect(() => {
+        // pequeño delay para esperar que runSmartBuffer esté definido
+        const ref = { fn: () => { } }
+        ref.fn = () => runSmartBuffer()
+        scheduleNext(() => ref.fn())
+        return () => { if (autoRunRef.current) clearTimeout(autoRunRef.current) }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
+
+    // Countdown visible: actualiza cada 30 segundos
+    useEffect(() => {
+        const tick = () => {
+            if (!nextAutoRun) { setCountdown(''); return }
+            const diff = Math.max(0, Math.round((nextAutoRun.getTime() - Date.now()) / 1000))
+            const h = Math.floor(diff / 3600)
+            const m = Math.floor((diff % 3600) / 60)
+            const s = diff % 60
+            if (h > 0) setCountdown(`${h}h ${m}m`)
+            else if (m > 0) setCountdown(`${m}m ${s}s`)
+            else setCountdown(`${s}s`)
+        }
+        tick()
+        const interval = setInterval(tick, 10000)
+        return () => clearInterval(interval)
+    }, [nextAutoRun])
 
     const runSmartBuffer = async () => {
         setSmartLoading(true)
@@ -984,13 +1683,18 @@ export default function Buffer() {
 
             const piezasCargue = Object.entries(cargue.posiciones)
                 .filter(([, p]) => p !== null)
-                .map(([, p]) => p!)
+                .map(([, p]) => {
+                    const pb = p!;
+                    const realDisp = smartResult?.inventario_moldes?.[pb.molde_curvado || '']?.disponible ?? pb.molde_disponible;
+                    return { ...pb, molde_disponible: realDisp };
+                })
 
             const body = {
                 carro_id: cargue.carro_id,
                 id_cargue: cargue.id_cargue,
                 horno: cargue.horno,
                 comentario_general: comentarioGeneral,
+                categoria_rechazo: categoriaRechazo,
                 piezas_cargue: piezasCargue,
                 piezas_rechazadas: piezasRechazadas,
             }
@@ -998,6 +1702,7 @@ export default function Buffer() {
             setSmartResult(response.data)
             setRejectLog(response.data.log_rechazos || [])
             setRejectModal(null)
+            setCategoriaRechazo(null)
         } catch (error: any) {
             const msg = error.response?.data?.detail || error.message || 'Error desconocido'
             setRejectError(msg)
@@ -1115,10 +1820,21 @@ export default function Buffer() {
                     showRejectLog={showRejectLog}
                     setShowRejectLog={setShowRejectLog}
                     setRejectError={setRejectError}
+                    countdown={countdown}
+                    categoriaRechazo={categoriaRechazo}
+                    setCategoriaRechazo={setCategoriaRechazo}
+                    onSmartResultUpdate={(data) => {
+                        setSmartResult(data)
+                        setRejectLog(data.log_rechazos || [])
+                    }}
+                    onOpenMoldsModal={() => setIsMoldsModalOpen(true)}
                 />
             )}
 
-
+            <MoldsReviewModal
+                isOpen={isMoldsModalOpen}
+                onClose={() => setIsMoldsModalOpen(false)}
+            />
 
             {/* Buffer Status Content */}
             {activeTab === 'status' && <>

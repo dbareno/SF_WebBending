@@ -131,6 +131,35 @@ def obtener_formulas_sql() -> pd.DataFrame:
         return None
 
 
+def obtener_piezas_en_horno() -> pd.DataFrame:
+    """
+    Devuelve las piezas que están físicamente dentro de un horno ahora mismo.
+
+    Filtro: Puestodetrabajo = '06CURVAD'  AND  KeyModel IN ('ENTH', 'CURV')
+    en la tabla dbo.TCAL_CALENDARIO_COLOMBIA_DIRECT.
+
+    Returns:
+        DataFrame con al menos las columnas [MoldeCurvado, Orden].
+        Si la consulta falla, devuelve un DataFrame vacío (sin lanzar excepción).
+    """
+    query = """
+        SELECT [Orden], [MoldeCurvado]
+        FROM [dbo].[TCAL_CALENDARIO_COLOMBIA_DIRECT]
+        WHERE [Puestodetrabajo] = '06CURVAD'
+          AND [KeyModel] IN ('ENTH', 'CURV')
+    """
+    try:
+        df = _exec_sql(query, db_configs.calendario)
+        if df is None:
+            df = pd.DataFrame(columns=["Orden", "MoldeCurvado"])
+        else:
+            df = df[df["MoldeCurvado"].notna()].copy()
+            df["MoldeCurvado"] = df["MoldeCurvado"].astype(str).str.strip()
+        print(f"   OK - Piezas en horno ahora (06CURVAD/ENTH+CURV): {len(df)} registros")
+        return df
+    except Exception as e:
+        print(f"   WARNING - No se pudo obtener piezas en horno: {e}")
+        return pd.DataFrame(columns=["Orden", "MoldeCurvado"])
 
 
 # ============================================================================
