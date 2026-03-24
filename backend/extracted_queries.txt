@@ -1,0 +1,11 @@
+=== Excel Connections ===
+Command: SELECT * FROM [Consulta1]
+----------------------------------------
+Command: SELECT * FROM [HistorialCargue]
+----------------------------------------
+Command: SELECT * FROM [UltimoMto]
+----------------------------------------
+Command: SELECT * FROM [ZFER]
+----------------------------------------
+
+=== Power Query Mashup ===
