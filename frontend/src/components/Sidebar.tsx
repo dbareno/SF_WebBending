@@ -14,7 +14,7 @@ import {
 const navigation = [
     { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
     { name: 'Producción', href: '/production', icon: Activity },
-    { name: 'Horno', href: '/furnace', icon: Flame },
+    { name: 'Hornos en Línea', href: '/furnace', icon: Flame },
     { name: 'Auditor', href: '/auditor', icon: ClipboardCheck },
     { name: 'Consulta SAP', href: '/sap', icon: Database },
     { name: 'Buffer', href: '/buffer', icon: Package },

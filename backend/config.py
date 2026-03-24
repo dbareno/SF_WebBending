@@ -63,7 +63,7 @@ class SQLServerConfig(BaseSettings):
             f"{self.DB}?driver={driver_encoded}"
             "&TrustServerCertificate=yes"
             f"&Encrypt={encrypt_val}"
-            "&Connection+Timeout=30"
+            ""
         )
 
 

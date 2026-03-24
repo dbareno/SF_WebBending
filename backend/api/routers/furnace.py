@@ -11,6 +11,7 @@ from typing import Optional, Dict, List
 from datetime import datetime, timedelta
 import io
 import base64
+import matplotlib.pyplot as plt
 
 from backend.services.thermal_analysis_service import get_thermal_service
 from backend.utils.logger import api_logger
@@ -24,6 +25,7 @@ class ThermalAnalysisRequest(BaseModel):
     start_time: str
     end_time: str
     filtro_cabinas: Optional[str] = None
+    señales_seleccionadas: Optional[List[str]] = None  # Filtro adicional de señales
 
 
 class ThermalAnalysisResponse(BaseModel):
@@ -57,7 +59,8 @@ async def analyze_thermal_cycles(request: ThermalAnalysisRequest):
             start_time=request.start_time,
             end_time=request.end_time,
             horno=request.horno,
-            filtro_cabinas=request.filtro_cabinas
+            filtro_cabinas=request.filtro_cabinas,
+            señales_seleccionadas=request.señales_seleccionadas
         )
         
         # Convertir figura a base64
@@ -66,6 +69,7 @@ async def analyze_thermal_cycles(request: ThermalAnalysisRequest):
         buf.seek(0)
         grafico_base64 = base64.b64encode(buf.read()).decode('utf-8')
         buf.close()
+        plt.close(figura)
         
         return ThermalAnalysisResponse(
             success=True,
@@ -102,6 +106,7 @@ async def export_thermal_cycles_excel(request: ThermalAnalysisRequest):
             horno=request.horno,
             filtro_cabinas=request.filtro_cabinas
         )
+        plt.close(_)  # Cerrar figura no utilizada
         
         # 2. Preparar Buffer en Memoria
         output = io.BytesIO()
@@ -206,6 +211,7 @@ async def analyze_cooling(request: ThermalAnalysisRequest):
         buf.seek(0)
         grafico_base64 = base64.b64encode(buf.read()).decode('utf-8')
         buf.close()
+        plt.close(figura)
         
         return {
             "success": True,
@@ -227,6 +233,39 @@ async def analyze_cooling(request: ThermalAnalysisRequest):
         
     except Exception as e:
         api_logger.error(f"Error en análisis de enfriamiento: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/signals/{horno}")
+async def get_horno_signals(horno: str):
+    """
+    Retorna las señales disponibles para un horno de forma instantánea,
+    sin ejecutar queries pesados a la base de datos.
+    
+    Args:
+        horno: Código del horno (ej: 01-HCV001)
+    
+    Returns:
+        Lista de señales disponibles para el horno
+    """
+    try:
+        from backend.services.database_service import get_database_service
+        db_service = get_database_service()
+        signals = db_service.get_signals_for_horno(horno)
+        
+        if not signals:
+            raise HTTPException(status_code=404, detail=f"Horno no encontrado: {horno}")
+        
+        return {
+            "success": True,
+            "horno": horno,
+            "signals": signals,
+            "total": len(signals)
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        api_logger.error(f"Error obteniendo señales de {horno}: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
@@ -319,6 +358,9 @@ async def analyze_recipe_audit(request: RecipeAuditRequest):
         buf_alertas.seek(0)
         grafico_alertas_base64 = base64.b64encode(buf_alertas.read()).decode('utf-8')
         buf_alertas.close()
+        
+        plt.close(fig)
+        plt.close(fig_alertas)
         
         api_logger.info(
             f"Auditoría completada - {resumen['total_señales']} señales analizadas, "

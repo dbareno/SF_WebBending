@@ -9,6 +9,8 @@ import Auditor from './pages/Auditor'
 import ConsultaSAP from './pages/ConsultaSAP'
 import PowerBI from './pages/PowerBI'
 import Buffer from './pages/Buffer'
+import RyRPlanta from './pages/RyRPlanta'
+import Alerts from './pages/Alerts'
 
 function App() {
     return (
@@ -25,6 +27,8 @@ function App() {
                     <Route path="sap" element={<ConsultaSAP />} />
                     <Route path="powerbi" element={<PowerBI />} />
                     <Route path="buffer" element={<Buffer />} />
+                    <Route path="ryr-planta" element={<RyRPlanta />} />
+                    <Route path="alerts" element={<Alerts />} />
                     <Route path="*" element={<Navigate to="/dashboard" replace />} />
                 </Route>
             </Routes>
