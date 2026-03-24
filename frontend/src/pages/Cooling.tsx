@@ -395,13 +395,29 @@ export default function Cooling() {
                                             showlegend: true,
                                             legend: { orientation: 'h', y: -0.2 },
                                             shapes: [
-                                                { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 520, y1: 520, line: { color: 'red', width: 1.5, dash: 'dash' } },
-                                                { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 475, y1: 475, line: { color: 'orange', width: 1.5, dash: 'dash' } },
-                                                { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 450, y1: 450, line: { color: 'gray', width: 1, dash: 'dot' } }
+                                                ...(result.alertas_curvado && result.alertas_curvado.length > 0 ? [{
+                                                    type: 'line' as any, x0: 0, x1: 1, xref: 'paper' as any, 
+                                                    y0: result.alertas_curvado[0].limite_numerico, y1: result.alertas_curvado[0].limite_numerico, 
+                                                    line: { color: 'red', width: 1.5, dash: 'dash' as any }
+                                                }] : []),
+                                                ...(result.alertas_enf1 && result.alertas_enf1.length > 0 ? [{
+                                                    type: 'line' as any, x0: 0, x1: 1, xref: 'paper' as any, 
+                                                    y0: result.alertas_enf1[0].limite_numerico, y1: result.alertas_enf1[0].limite_numerico, 
+                                                    line: { color: 'orange', width: 1.5, dash: 'dash' as any }
+                                                }] : []),
+                                                { type: 'line' as any, x0: 0, x1: 1, xref: 'paper' as any, y0: 450, y1: 450, line: { color: 'gray', width: 1, dash: 'dot' as any } }
                                             ],
                                             annotations: [
-                                                { x: 0, xref: 'paper', y: 520, text: 'Curvado: 520±2°C', showarrow: false, font: { color: 'red', size: 10 } },
-                                                { x: 1, xref: 'paper', y: 475, text: 'ENF1: 475±5°C', showarrow: false, font: { color: 'orange', size: 10 } }
+                                                ...(result.alertas_curvado && result.alertas_curvado.length > 0 ? [{
+                                                    x: 0, xref: 'paper' as any, y: result.alertas_curvado[0].limite_numerico, 
+                                                    text: `Curvado: ${result.alertas_curvado[0].temp_limite}`, 
+                                                    showarrow: false, font: { color: 'red', size: 10 }
+                                                }] : []),
+                                                ...(result.alertas_enf1 && result.alertas_enf1.length > 0 ? [{
+                                                    x: 1, xref: 'paper' as any, y: result.alertas_enf1[0].limite_numerico, 
+                                                    text: `ENF1: ${result.alertas_enf1[0].temp_limite}`, 
+                                                    showarrow: false, font: { color: 'orange', size: 10 }
+                                                }] : [])
                                             ]
                                         }}
                                         config={{ responsive: true }}
@@ -479,7 +495,7 @@ export default function Cooling() {
                             {/* Alertas Curvado Table */}
                             {result.alertas_curvado && result.alertas_curvado.length > 0 && (
                                 <div className="card p-6">
-                                    <h2 className="text-xl font-semibold mb-4 text-red-400">🔴 Alertas de Curvado ({'<'} 520±2°C)</h2>
+                                    <h2 className="text-xl font-semibold mb-4 text-red-400">🔴 Alertas de Curvado ({result.alertas_curvado[0]?.temp_limite || 'Límite no definido'})</h2>
                                     <div className="overflow-x-auto">
                                         <table className="w-full text-sm">
                                             <thead>
@@ -508,7 +524,7 @@ export default function Cooling() {
                             {/* Alertas ENF1 Table */}
                             {result.alertas_enf1 && result.alertas_enf1.length > 0 && (
                                 <div className="card p-6">
-                                    <h2 className="text-xl font-semibold mb-4 text-orange-400">🟠 Alertas de Enfriamiento 1 ({'>'} 475±5°C)</h2>
+                                    <h2 className="text-xl font-semibold mb-4 text-orange-400">🟠 Alertas de Enfriamiento ({result.alertas_enf1[0]?.temp_limite || 'Límite no definido'})</h2>
                                     <div className="overflow-x-auto">
                                         <table className="w-full text-sm">
                                             <thead>
