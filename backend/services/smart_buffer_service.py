@@ -186,7 +186,7 @@ class SmartBufferService:
         Registra el rechazo de piezas, actualiza Rechazos_Buffer.xlsx (dinámico)
         y Rechazos_buffer_hist.xlsx (histórico), y re-ejecuta el armado.
         """
-        timestamp = datetime.now()
+        timestamp = get_colombia_now()
         ordenes_rechazadas = {p["orden"] for p in piezas_rechazadas}
         tipo_rechazo = "TOTAL" if not piezas_rechazadas else "PARCIAL"
 
@@ -309,7 +309,7 @@ class SmartBufferService:
         - Registra UN evento HABILITACION masivo en el histórico con todas las órdenes
         - Re-ejecuta el armado una sola vez incluyendo las piezas restauradas
         """
-        ts_ahora = datetime.now()
+        ts_ahora = get_colombia_now()
         meta_mapping: Dict[str, Dict] = {}
 
         for orden in ordenes:
@@ -355,7 +355,7 @@ class SmartBufferService:
         """
         Registra la aceptación total de un cargue propuesto.
         """
-        ts_ahora = datetime.now()
+        ts_ahora = get_colombia_now()
         ordenes = {str(p["orden"]) for p in piezas_cargue if p.get("orden")}
 
         piezas_pos = piezas_cargue
