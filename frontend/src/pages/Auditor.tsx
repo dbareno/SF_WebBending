@@ -905,13 +905,29 @@ export default function Auditor() {
                                                 showlegend: true,
                                                 legend: { orientation: 'h' as any, y: -0.2 },
                                                 shapes: [
-                                                    { type: 'line' as any, x0: 0, x1: 1, xref: 'paper' as any, y0: 520, y1: 520, line: { color: 'red', width: 1.5, dash: 'dash' as any } },
-                                                    { type: 'line' as any, x0: 0, x1: 1, xref: 'paper' as any, y0: 475, y1: 475, line: { color: 'orange', width: 1.5, dash: 'dash' as any } },
+                                                    ...(coolingResult.alertas_curvado && coolingResult.alertas_curvado.length > 0 ? [{
+                                                        type: 'line' as any, x0: 0, x1: 1, xref: 'paper' as any, 
+                                                        y0: coolingResult.alertas_curvado[0].limite_numerico, y1: coolingResult.alertas_curvado[0].limite_numerico, 
+                                                        line: { color: 'red', width: 1.5, dash: 'dash' as any }
+                                                    }] : []),
+                                                    ...(coolingResult.alertas_enf1 && coolingResult.alertas_enf1.length > 0 ? [{
+                                                        type: 'line' as any, x0: 0, x1: 1, xref: 'paper' as any, 
+                                                        y0: coolingResult.alertas_enf1[0].limite_numerico, y1: coolingResult.alertas_enf1[0].limite_numerico, 
+                                                        line: { color: 'orange', width: 1.5, dash: 'dash' as any }
+                                                    }] : []),
                                                     { type: 'line' as any, x0: 0, x1: 1, xref: 'paper' as any, y0: 450, y1: 450, line: { color: 'gray', width: 1, dash: 'dot' as any } }
                                                 ],
                                                 annotations: [
-                                                    { x: 0, xref: 'paper' as any, y: 520, text: 'Curvado: 520±2°C', showarrow: false, font: { color: 'red', size: 10 } },
-                                                    { x: 1, xref: 'paper' as any, y: 475, text: 'ENF1: 475±5°C', showarrow: false, font: { color: 'orange', size: 10 } }
+                                                    ...(coolingResult.alertas_curvado && coolingResult.alertas_curvado.length > 0 ? [{
+                                                        x: 0, xref: 'paper' as any, y: coolingResult.alertas_curvado[0].limite_numerico, 
+                                                        text: `Curvado: ${coolingResult.alertas_curvado[0].temp_limite}`, 
+                                                        showarrow: false, font: { color: 'red', size: 10 }
+                                                    }] : []),
+                                                    ...(coolingResult.alertas_enf1 && coolingResult.alertas_enf1.length > 0 ? [{
+                                                        x: 1, xref: 'paper' as any, y: coolingResult.alertas_enf1[0].limite_numerico, 
+                                                        text: `ENF1: ${coolingResult.alertas_enf1[0].temp_limite}`, 
+                                                        showarrow: false, font: { color: 'orange', size: 10 }
+                                                    }] : [])
                                                 ]
                                             }}
                                             config={{ responsive: true, displayModeBar: true }}
@@ -966,7 +982,7 @@ export default function Auditor() {
                             {/* Tabla de Alertas Curvado */}
                             {coolingResult.alertas_curvado && coolingResult.alertas_curvado.length > 0 && (
                                 <div className="card p-6">
-                                    <h2 className="text-xl font-semibold mb-4 text-red-400">🔴 Alertas de Curvado (&lt; 520±2°C)</h2>
+                                    <h2 className="text-xl font-semibold mb-4 text-red-400">🔴 Alertas de Curvado ({coolingResult.alertas_curvado[0]?.temp_limite || 'Límite no definido'})</h2>
                                     <div className="overflow-x-auto">
                                         <table className="w-full text-sm">
                                             <thead>
@@ -995,7 +1011,7 @@ export default function Auditor() {
                             {/* Tabla de Alertas ENF1 */}
                             {coolingResult.alertas_enf1 && coolingResult.alertas_enf1.length > 0 && (
                                 <div className="card p-6">
-                                    <h2 className="text-xl font-semibold mb-4 text-orange-400">🟠 Alertas de Enfriamiento 1 (&gt; 475±5°C)</h2>
+                                    <h2 className="text-xl font-semibold mb-4 text-orange-400">🟠 Alertas de Enfriamiento 1 ({coolingResult.alertas_enf1[0]?.temp_limite || 'Límite no definido'})</h2>
                                     <div className="overflow-x-auto">
                                         <table className="w-full text-sm">
                                             <thead>

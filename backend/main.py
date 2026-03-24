@@ -104,6 +104,8 @@ app.include_router(spc.router, prefix=f"{settings.API_PREFIX}/spc", tags=["SPC A
 from backend.api.routers import ryr
 app.include_router(ryr.router, prefix=f"{settings.API_PREFIX}/ryr", tags=["RyR Planta"])
 
+from backend.api.routers import production
+app.include_router(production.router, prefix=f"{settings.API_PREFIX}/production", tags=["Production Dashboard"])
 
 # app.include_router(vision.router, prefix="/api/vision", tags=["Vision System"])
 # app.include_router(analytics.router, prefix="/api/analytics", tags=["Analytics"])
