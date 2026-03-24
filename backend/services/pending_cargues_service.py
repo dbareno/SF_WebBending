@@ -15,6 +15,7 @@ import os
 import time
 from datetime import datetime, timedelta
 from typing import List, Set
+from backend.utils.time_utils import get_colombia_now
 import pandas as pd
 from sqlalchemy import create_engine
 
@@ -50,7 +51,7 @@ def purgar_antiguos():
     if not cache:
         return
     
-    cutoff_time = datetime.now() - timedelta(minutes=MAX_AGE_MINUTES)
+    cutoff_time = get_colombia_now() - timedelta(minutes=MAX_AGE_MINUTES)
     new_cache = []
     purged = 0
     
@@ -77,7 +78,7 @@ def agregar_ordenes_pendientes(ordenes: List[str], cargue_unico: str):
         return
 
     cache = _load_cache()
-    now_iso = datetime.now().isoformat()
+    now_iso = get_colombia_now().isoformat()
     
     for ord_num in ordenes:
         ord_num_str = str(ord_num).strip()
