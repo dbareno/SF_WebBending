@@ -66,12 +66,7 @@ class EnableBatchRequest(BaseModel):
     ordenes: List[str]
 
 
-class PiezaRegistroRequest(BaseModel):
-    orden: str
-    posicion: str
-    zfer: Optional[str] = ""
-    molde_curvado: Optional[str] = ""
-    set_area: Optional[float] = 0.0
+class PiezaRegistroRequest(PiezaContextoRequest):
     repeticion: int
 
 class RegistrarCargueRequest(BaseModel):
@@ -340,25 +335,20 @@ async def get_operarios() -> List[Dict[str, str]]:
 @router.post("/smart/registrar")
 async def registrar_cargue(
     body: RegistrarCargueRequest,
+    service: SmartBufferService = Depends(get_smart_buffer_service)
 ) -> Dict[str, Any]:
     """
-    Registra un cargue en SF_Cargue_SAP_Hornos_TEST.xlsx.
-
-    - Valida que el ID de operario esté en la lista autorizada.
-    - Consulta Masa_Real desde SAP ZFER para cada pieza.
-    - Appends nuevas filas al Excel de pruebas (nunca escribe en dbo.SF_Cargue_SAP_Hornos).
-
+    Registra un cargue en SF_Cargue_SAP_Hornos_TEST.xlsx y Aceptación en Historial de Decisiones.
+    
     Returns:
         {status, cargue_unico, filas_escritas, masa_total, masas_por_zfer}
     """
-    # Validar operario
     if body.id_operario not in OPERARIOS_VALIDOS:
         raise HTTPException(
             status_code=400,
             detail=f"ID de operario '{body.id_operario}' no está en la lista de operarios autorizados."
         )
 
-    # Validar que haya piezas
     if not body.piezas:
         raise HTTPException(status_code=400, detail="El cargue no tiene piezas.")
 
@@ -367,6 +357,8 @@ async def registrar_cargue(
             f"Registro cargue: carro_id={body.carro_id}, operario={body.id_operario}, "
             f"piezas={len(body.piezas)}, horno={body.horno}"
         )
+        
+        # 1. Registrar a SQL
         resultado = cargue_registro_service.registrar_cargue(
             carro_id=body.carro_id,
             id_cargue=body.id_cargue,
@@ -375,6 +367,19 @@ async def registrar_cargue(
             piezas=[p.dict() for p in body.piezas],
         )
         api_logger.info(f"Cargue registrado: {resultado['cargue_unico']}")
+        
+        # 2. Registrar en Histórico (ACEPTACION)
+        try:
+            service.accept_cargue(
+                carro_id=body.carro_id,
+                id_cargue=body.id_cargue,
+                horno=body.horno,
+                piezas_cargue=[p.dict() for p in body.piezas]
+            )
+        except Exception as e:
+            api_logger.warning(f"Error guardando accept_cargue: {e}")
+            pass
+            
         return resultado
 
     except RuntimeError as e:

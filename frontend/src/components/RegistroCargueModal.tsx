@@ -23,7 +23,11 @@ interface SmartPosicion {
     es_compleja?: boolean
     cargue_tipo_compleja?: string
     molde_disponible?: number
+    espesores_concat?: string
+    tipos_concat?: string
+    posiciones_concat?: string
     zfer?: string
+    cliente?: string
 }
 
 interface SmartCargue {
@@ -198,11 +202,10 @@ export function RegistroCargueModal({
                 horno:        cargue.horno,
                 id_operario:  idOperario.trim(),
                 piezas: piezasList.map(p => ({
-                    orden:         p.orden,
-                    posicion:      p.posicion,
+                    ...p,
+                    posicion:      p.posicion ?? '',
                     zfer:          p.zfer ?? '',
                     molde_curvado: p.molde_curvado ?? '',
-                    set_area:      p.set_area,
                     repeticion:    parseInt(piezasForm[p.orden].repeticion, 10),
                 })),
             }
