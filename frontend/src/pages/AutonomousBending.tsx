@@ -127,6 +127,7 @@ function SynchronizedOvenMonitoring({ furnaceId }: { furnaceId: string }) {
     const [bendingElapsed, setBendingElapsed] = useState<string | null>(null)
     const [loading, setLoading] = useState(true)
     const [pieceStart, setPieceStart] = useState<string | null>(null)
+    const [cycleEndTime, setCycleEndTime] = useState<number | null>(null)
 
     const fetchSyncData = async () => {
         setLoading(true)
@@ -183,8 +184,6 @@ function SynchronizedOvenMonitoring({ furnaceId }: { furnaceId: string }) {
                 let unificadoArray = Object.values(pointsMap).sort((a: any, b: any) => a.timestamp - b.timestamp)
 
                 // --- Lógica de Interpolación (Relleno de Datos) ---
-                // Para evitar huecos en la gráfica cuando una señal llega antes que otra,
-                // se mantiene el último valor conocido para cada propiedad.
                 let lastControl: number | null = null
                 let lastSetpoint: number | null = null
 
@@ -208,16 +207,11 @@ function SynchronizedOvenMonitoring({ furnaceId }: { furnaceId: string }) {
                     const prevSP = fullCurvado[i - 1]?.setpoint;
                     
                     if (currentSP !== null && prevSP !== null && currentSP >= 585 && prevSP <= 550) {
-                        // Se valida la persistencia del salto para descartar ruido (minimo 3-4 puntos sostenidos)
                         let pointsAhead = fullCurvado.slice(i, i + 4);
                         const isStable = pointsAhead.length >= 3 && pointsAhead.every(p => (p.setpoint || 0) >= 580);
                         
-                        if (!isStable) {
-                            console.log("DEBUG: Salto detectado pero descartado por falta de estabilidad en:", fullCurvado[i].timeISO);
-                            continue;
-                        }
+                        if (!isStable) continue;
 
-                        // Se calcula la tendencia de la temperatura de control en los puntos siguientes (aprox 15-20 min)
                         const startTemp = fullCurvado[i].control || 0;
                         const endIdx = Math.min(i + 10, fullCurvado.length - 1);
                         const endTemp = fullCurvado[endIdx]?.control || startTemp;
@@ -227,13 +221,13 @@ function SynchronizedOvenMonitoring({ furnaceId }: { furnaceId: string }) {
                     }
                 }
 
-                // Se selecciona el salto que muestre la tendencia ascendente mas solida (inicio real del calentamiento)
+                // Para "Pieza Actual" siempre priorizamos el salto estable mas reciente.
+                // Esto asegura que si hubo un ciclo previo hace mas de 30-50 min, se ignore
+                // y el cronometro refleje solo la pieza que esta actualmente en proceso.
                 if (potentialJumps.length > 0) {
-                    const bestJump = potentialJumps.reduce((prev, curr) => (curr.trend > prev.trend) ? curr : prev);
-                    lastJumpTime = bestJump.timeISO;
+                    lastJumpTime = potentialJumps[0].timeISO;
                 }
 
-                // Salvaguarda: si no se detecto salto pero el setpoint es alto, se asume persistencia del ciclo
                 if (!lastJumpTime && fullCurvado.length > 0) {
                     const lastP = fullCurvado[fullCurvado.length - 1] as any;
                     if ((parseValue(lastP.setpoint) || 0) > 590) {
@@ -241,37 +235,38 @@ function SynchronizedOvenMonitoring({ furnaceId }: { furnaceId: string }) {
                     }
                 }
 
-                // Calculo del cronometro de tiempo transcurrido en curvado
-                if (lastJumpTime && fullCurvado.length > 0) {
-                    const startTS = parseISO(lastJumpTime).getTime();
-                    // Busqueda del punto final: el momento actual o el punto donde el ciclo termino (SP < 550)
-                    let endTS = fullCurvado[fullCurvado.length - 1].timestamp;
+                // Determinacion del fin de ciclo para congelar el cronometro
+                if (lastJumpTime) {
                     const cyclePoints = fullCurvado.filter(p => p.timeISO >= lastJumpTime!);
-                    const dropPoint = cyclePoints.find(p => (p.setpoint || 0) < 550);
+                    // Se busca el ULTIMO punto donde el setpoint estuvo en rango de trabajo (>= 550)
+                    // Esto evita que el cronometro se congele en valles temporales si el setpoint vuelve a subir.
+                    const lastHighPoint = [...cyclePoints].reverse().find(p => (p.setpoint || 0) >= 550);
                     
-                    if (dropPoint) {
-                        endTS = dropPoint.timestamp;
-                    }
+                    // Si el ultimo punto recibido del buffer sigue siendo alto, el ciclo esta activo en tiempo real.
+                    const isCurrentlyActive = (fullCurvado[fullCurvado.length - 1].setpoint || 0) >= 550;
 
-                    const diffMs = Math.max(0, endTS - startTS);
-                    const mins = Math.floor(diffMs / 60000);
-                    const secs = Math.floor((diffMs % 60000) / 1000);
-                    setBendingElapsed(`${mins}:${secs.toString().padStart(2, '0')}`);
+                    if (isCurrentlyActive) {
+                        setCycleEndTime(null);
+                    } else if (lastHighPoint) {
+                        // El ciclo termino en el ultimo descenso definitivo detectado
+                        setCycleEndTime(lastHighPoint.timestamp);
+                    } else {
+                        setCycleEndTime(null);
+                    }
                 } else {
-                    setBendingElapsed(null);
+                    setCycleEndTime(null);
                 }
 
-                // Filtrado por ciclo vs Buffer completo (Salvaguarda de visualizacion)
                 const filtered = lastJumpTime 
                     ? fullCurvado.filter(p => p.timeISO >= lastJumpTime!)
                     : fullCurvado
 
                 const displayCurvado = filtered.length > 5 ? filtered : fullCurvado
-                
                 setCurvadoData([...displayCurvado])
             }
 
             setPieceStart(lastJumpTime)
+            // ... resto de logica PC3 ...
 
             const pc3Signals = ['PC3_TemperaturaControl', 'PC3_TemperaturaSetpoint']
             let pc3Start: string, pc3End: string
@@ -388,9 +383,40 @@ function SynchronizedOvenMonitoring({ furnaceId }: { furnaceId: string }) {
         }
     }
 
+    // Timer dedicado para el cronometro de curvado (actualizacion cada segundo)
+    useEffect(() => {
+        if (!pieceStart) {
+            setBendingElapsed(null)
+            return
+        }
+
+        const updateTimer = () => {
+            const startTS = parseISO(pieceStart).getTime()
+            // Si el ciclo ya termino, el cronometro se congela en cycleEndTime
+            const endTS = cycleEndTime || Date.now()
+            const diffMs = Math.max(0, endTS - startTS)
+            
+            const totalSecs = Math.floor(diffMs / 1000)
+            const h = Math.floor(totalSecs / 3600)
+            const m = Math.floor((totalSecs % 3600) / 60)
+            const s = totalSecs % 60
+            
+            const hStr = h > 0 ? `${h}:` : ''
+            const mStr = m.toString().padStart(2, '0')
+            const sStr = s.toString().padStart(2, '0')
+            
+            setBendingElapsed(`${hStr}${mStr}:${sStr}`)
+        }
+
+        updateTimer()
+        const timerId = setInterval(updateTimer, 1000)
+        return () => clearInterval(timerId)
+    }, [pieceStart, cycleEndTime])
+
     useEffect(() => {
         fetchSyncData()
-        const interval = setInterval(fetchSyncData, 60000)
+        // Reduccion de intervalo a 10s para una supervision termica mas agil
+        const interval = setInterval(fetchSyncData, 10000)
         return () => clearInterval(interval)
     }, [])
 
@@ -401,7 +427,7 @@ function SynchronizedOvenMonitoring({ furnaceId }: { furnaceId: string }) {
                 data={curvadoData}
                 loading={loading}
                 yDomain={[450, 700]}
-                durationLabel={bendingElapsed ? `Tiempo en Proceso: ${bendingElapsed}` : null}
+                durationLabel={bendingElapsed ? `TIEMPO EN PROCESO: ${bendingElapsed}` : null}
                 durationColor="orange"
             />
             <ThermalChartLayout
@@ -411,7 +437,7 @@ function SynchronizedOvenMonitoring({ furnaceId }: { furnaceId: string }) {
                 yDomain={[380, 550]}
                 referenceX={pc3Data.length > 0 && pc3Duration ? pc3Data[0].time : undefined}
                 referenceLabel="Entrada Pieza"
-                durationLabel={pc3Duration ? `Duracion: ${pc3Duration}` : null}
+                durationLabel={pc3Duration ? `DURACION PC3: ${pc3Duration}` : null}
             />
         </div>
     )
@@ -431,7 +457,14 @@ export default function AutonomousBending() {
         safety_distances: { min_fall: 5, max_fall: 30 }
     })
     const [isWatchdogActive, setIsWatchdogActive] = useState(false)
+    const [activeCameras, setActiveCameras] = useState(['izq', 'cen', 'der'])
     const [visibleStreams, setVisibleStreams] = useState<string[]>(['original', 'reflections', 'depth'])
+
+    const toggleCamera = (id: string) => {
+        setActiveCameras(prev => 
+            prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
+        )
+    }
 
     const toggleStream = (id: string) => {
         setVisibleStreams(prev =>
@@ -602,6 +635,28 @@ export default function AutonomousBending() {
                 </div>
 
                 <div className="flex items-center gap-4">
+                    {/* Filtros de Cámaras Activas */}
+                    <div className="hidden md:flex items-center gap-2 px-3 py-1.5 bg-[hsl(var(--color-bg-tertiary))] border border-[hsl(var(--color-border))] rounded-xl shadow-inner mr-2">
+                        <span className="text-[9px] font-bold text-[hsl(var(--color-text-muted))] uppercase tracking-tighter mr-2">Cámaras:</span>
+                        {[
+                            { id: 'izq', label: 'IZQ' },
+                            { id: 'cen', label: 'CEN' },
+                            { id: 'der', label: 'DER' },
+                        ].map((cam) => (
+                            <button
+                                key={cam.id}
+                                onClick={() => toggleCamera(cam.id)}
+                                className={`px-2 py-1 rounded-lg text-[9px] font-bold transition-all ${
+                                    activeCameras.includes(cam.id)
+                                        ? 'bg-orange-500/10 text-orange-600 border border-orange-500/30'
+                                        : 'text-[hsl(var(--color-text-muted))] grayscale border border-transparent opacity-40'
+                                }`}
+                            >
+                                {cam.label}
+                            </button>
+                        ))}
+                    </div>
+
                     {/* Filtros de Capas de Cámara */}
                     <div className="hidden md:flex items-center gap-2 px-3 py-1.5 bg-[hsl(var(--color-bg-tertiary))] border border-[hsl(var(--color-border))] rounded-xl shadow-inner mr-2">
                         <span className="text-[9px] font-bold text-[hsl(var(--color-text-muted))] uppercase tracking-tighter mr-2">Capas:</span>
@@ -648,9 +703,13 @@ export default function AutonomousBending() {
             {/* Master Grid Structure: Left Column (Vision + Telemetry) | Right Column (Furnace Control) */}
             <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
                 <div className="lg:col-span-3 flex flex-col gap-6">
-                    {/* Camera Visions */}
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                        {['izq', 'cen', 'der'].map((camId) => {
+                    {/* Camera Visions con layout dinamico segun seleccion activa */}
+                    <div className={`grid grid-cols-1 ${
+                        activeCameras.length === 3 ? 'md:grid-cols-3' : 
+                        activeCameras.length === 2 ? 'md:grid-cols-2' : 
+                        'md:grid-cols-1'
+                    } gap-6`}>
+                        {['izq', 'cen', 'der'].filter(id => activeCameras.includes(id)).map((camId) => {
                             const camName = camId === 'izq' ? 'Izquierda' : camId === 'cen' ? 'Central' : 'Derecha';
                             return (
                                 <div key={camId} className="flex flex-col gap-4">
