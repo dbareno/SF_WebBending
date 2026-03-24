@@ -4,7 +4,6 @@ import os
 import pandas as pd
 import pyodbc
 from backend.config import db_configs
-from backend.utils.time_utils import get_colombia_now
 
 _XLSX_DB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "smart_buffer", "xlsx_db")
 TEST_XLSX    = os.path.join(_XLSX_DB_DIR, "SF_Cargue_SAP_Hornos_TEST.xlsx")
@@ -94,7 +93,7 @@ def get_current_shifts(now: Optional[datetime] = None) -> List[Dict]:
     y devuelve los límites de los turnos de dicho día.
     """
     if now is None:
-        now = get_colombia_now()
+        now = datetime.now()
         
     # El día lógico puede ser hoy, ayer (si son las 02:00 am del mates pertenece al Lunes) o mañana (poco probable)
     candidates = [now.date() - timedelta(days=1), now.date(), now.date() + timedelta(days=1)]

@@ -27,7 +27,6 @@ import pandas as pd
 
 from backend.smart_buffer.armador_cargues import ejecutar_armado
 from backend.services.pending_cargues_service import get_ordenes_pendientes
-from backend.utils.time_utils import get_colombia_now
 
 # ─── Rutas de archivos ────────────────────────────────────────────────────────
 _MODULE_DIR   = os.path.dirname(os.path.abspath(__file__))

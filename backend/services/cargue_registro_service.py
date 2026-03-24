@@ -22,7 +22,6 @@ from sqlalchemy import create_engine, text
 from backend.config import db_configs
 from backend.services.pending_cargues_service import agregar_ordenes_pendientes
 from backend.services.shifts_service import get_current_shifts
-from backend.utils.time_utils import get_colombia_now
 
 # ─── Rutas ────────────────────────────────────────────────────────────────────
 _MODULE_DIR  = os.path.dirname(os.path.abspath(__file__))
@@ -178,7 +177,7 @@ def registrar_cargue(
             masas_por_zfer: {zfer: masa}
         }
     """
-    fecha_ahora = get_colombia_now()
+    fecha_ahora = datetime.now()
     # Resolver el nombre largo del horno
     horno_largo = str(MAPEO_REVERSO_HORNOS.get(horno, horno))
     cargue_unico = f"COD-{fecha_ahora.strftime('%Y%m%d%H%M%S')}-{horno_largo}-{id_operario}"
@@ -268,7 +267,7 @@ def get_cargues_turno_actual() -> List[Dict]:
     los registros de ese turno agrupados por Cargue_Unico, y retorna
     su estado de subida a SAP para el panel lateral de historial.
     """
-    ahora = get_colombia_now()
+    ahora = datetime.now()
     turnos_dia = get_current_shifts(ahora)
     turno_activo = None
     
