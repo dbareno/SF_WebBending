@@ -7,7 +7,8 @@ import {
   AlertCircle,
   CheckCircle2,
   ArrowUpDown,
-  Loader2
+  Loader2,
+  ShieldAlert
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '../lib/api';
@@ -15,36 +16,24 @@ import api from '../lib/api';
 // --- Types ---
 export interface MoldData {
   codHer: string;
+  codHerNorm: string;
   version: string;
   pieza: string;
   repeticion: string;
-  cantidadUsos: number;
-  fechaReleaseMant: string;
-  ultimaFechaUso: string | null;
   clave: string;
+  tipoMant: string | null;
+  cantidadUsos: number;
+  limiteUsos: number;
+  fechaReleaseMant: string | null;
+  ultimaFechaUso: string | null;
+  estadoContador: 'ALERTA' | 'PRECAUCION' | 'OK';
+  alertaNivelAlto: boolean;
+  usosNivelAlto: number;
+  ultimoUsoNivel: 'ALTO' | 'BAJO';
 }
 
-
-
 // --- Helper Functions ---
-const getMoldLimit = (piezaStr: string): number => {
-  const p = parseInt(piezaStr, 10);
-  // 0 is parabrisas (000), 9 is posteriores (009, 09)
-  if (p === 0 || p === 9) {
-    return 10;
-  }
-  // Laterales y demás
-  return 25;
-};
-
-type MoldStatus = 'Alerta' | 'Precaución' | 'OK';
-type StatusFilter = 'Todos' | MoldStatus;
-
-const getMoldStatus = (usos: number, limit: number): MoldStatus => {
-  if (usos >= limit) return 'Alerta';
-  if (usos >= limit * 0.8) return 'Precaución'; // 80% threshold for caution
-  return 'OK';
-};
+type StatusFilter = 'Todos' | 'ALERTA' | 'PRECAUCION' | 'OK';
 
 const formatDate = (dateStr: string | null) => {
   if (!dateStr) return 'N/A';
@@ -57,7 +46,7 @@ const formatDate = (dateStr: string | null) => {
 
 type SortOption =
   | 'molde_desc_rep_asc' | 'molde_asc_rep_asc' | 'usos_desc' | 'usos_asc'
-  | 'rep_asc' | 'mto_desc' | 'uso_desc';
+  | 'rep_asc' | 'mto_desc' | 'uso_desc' | 'nivel_alto';
 
 export function MoldsReviewModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const [data, setData] = useState<MoldData[]>([]);
@@ -94,15 +83,19 @@ export function MoldsReviewModal({ isOpen, onClose }: { isOpen: boolean; onClose
 
     // 2. Filter by status
     if (filterStatus !== 'Todos') {
-      result = result.filter(item => {
-        const limit = getMoldLimit(item.pieza);
-        return getMoldStatus(item.cantidadUsos, limit) === filterStatus;
-      });
+      result = result.filter(item => item.estadoContador === filterStatus);
     }
 
     // 3. Sort
     result.sort((a, b) => {
       switch (sortBy) {
+        case 'nivel_alto': {
+           // Prioritize molds with alert level HIGH
+           if (a.alertaNivelAlto && !b.alertaNivelAlto) return -1;
+           if (!a.alertaNivelAlto && b.alertaNivelAlto) return 1;
+           // Secondary sort
+           return b.cantidadUsos - a.cantidadUsos;
+        }
         case 'usos_desc':
           return b.cantidadUsos - a.cantidadUsos;
         case 'usos_asc':
@@ -118,7 +111,9 @@ export function MoldsReviewModal({ isOpen, onClose }: { isOpen: boolean; onClose
         case 'rep_asc':
           return parseInt(a.repeticion) - parseInt(b.repeticion);
         case 'mto_desc':
-          return new Date(b.fechaReleaseMant).getTime() - new Date(a.fechaReleaseMant).getTime();
+          const mA = a.fechaReleaseMant ? new Date(a.fechaReleaseMant).getTime() : 0;
+          const mB = b.fechaReleaseMant ? new Date(b.fechaReleaseMant).getTime() : 0;
+          return mB - mA;
         case 'uso_desc':
           const dateA = a.ultimaFechaUso ? new Date(a.ultimaFechaUso).getTime() : 0;
           const dateB = b.ultimaFechaUso ? new Date(b.ultimaFechaUso).getTime() : 0;
@@ -141,7 +136,7 @@ export function MoldsReviewModal({ isOpen, onClose }: { isOpen: boolean; onClose
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 20 }}
           transition={{ duration: 0.2 }}
-          className="w-full max-w-6xl overflow-hidden bg-white border border-gray-200 rounded-2xl shadow-2xl flex flex-col max-h-[90vh]"
+          className="w-full max-w-7xl overflow-hidden bg-white border border-gray-200 rounded-2xl shadow-2xl flex flex-col max-h-[90vh]"
         >
           {/* Header */}
           <div className="flex items-center justify-between p-6 border-b border-gray-100 bg-gray-50/50">
@@ -164,7 +159,7 @@ export function MoldsReviewModal({ isOpen, onClose }: { isOpen: boolean; onClose
 
           {/* Controls */}
           <div className="p-6 border-b border-gray-100 bg-white">
-            <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
               
               {/* Search & Sort */}
               <div className="flex flex-1 gap-4">
@@ -189,6 +184,7 @@ export function MoldsReviewModal({ isOpen, onClose }: { isOpen: boolean; onClose
                     className="appearance-none py-2.5 pl-10 pr-10 bg-gray-50 border border-gray-200 rounded-xl text-gray-700 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all cursor-pointer font-medium text-sm"
                   >
                     <option value="molde_desc_rep_asc">Molde (Z-A) + Rep. asc</option>
+                    <option value="nivel_alto">Alertas de Nivel Alto Primero</option>
                     <option value="molde_asc_rep_asc">Molde (A-Z) + Rep. asc</option>
                     <option value="usos_desc">Usos: mayor a menor</option>
                     <option value="usos_asc">Usos: menor a mayor</option>
@@ -200,7 +196,7 @@ export function MoldsReviewModal({ isOpen, onClose }: { isOpen: boolean; onClose
               </div>
 
               {/* Status Filters */}
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <FilterButton 
                   active={filterStatus === 'Todos'} 
                   onClick={() => setFilterStatus('Todos')}
@@ -208,16 +204,16 @@ export function MoldsReviewModal({ isOpen, onClose }: { isOpen: boolean; onClose
                   icon={<Filter className="w-4 h-4" />}
                 />
                 <FilterButton 
-                  active={filterStatus === 'Alerta'} 
-                  onClick={() => setFilterStatus('Alerta')}
+                  active={filterStatus === 'ALERTA'} 
+                  onClick={() => setFilterStatus('ALERTA')}
                   label="Alerta"
                   colorClass="text-red-400 bg-red-400/10 border-red-400/20 hover:bg-red-400/20"
                   activeClass="bg-red-500 text-white border-red-500 hover:bg-red-600"
                   icon={<AlertCircle className="w-4 h-4" />}
                 />
                 <FilterButton 
-                  active={filterStatus === 'Precaución'} 
-                  onClick={() => setFilterStatus('Precaución')}
+                  active={filterStatus === 'PRECAUCION'} 
+                  onClick={() => setFilterStatus('PRECAUCION')}
                   label="Precaución"
                   colorClass="text-amber-400 bg-amber-400/10 border-amber-400/20 hover:bg-amber-400/20"
                   activeClass="bg-amber-500 text-white border-amber-500 hover:bg-amber-600"
@@ -241,15 +237,15 @@ export function MoldsReviewModal({ isOpen, onClose }: { isOpen: boolean; onClose
             <table className="w-full text-sm text-left align-middle border-collapse">
               <thead className="sticky top-0 z-10 text-xs text-gray-500 uppercase bg-gray-50/90 backdrop-blur-md shadow-sm">
                 <tr>
-                  <th className="px-6 py-4 font-bold shrink-0">Molde</th>
-                  <th className="px-6 py-4 font-bold text-center">Ver.</th>
-                  <th className="px-6 py-4 font-bold text-center">Pieza</th>
-                  <th className="px-6 py-4 font-bold text-center">Rep.</th>
-                  <th className="px-6 py-4 font-bold text-center">Usos / Límite</th>
-                  <th className="px-6 py-4 font-bold text-center">Estado</th>
-                  <th className="px-6 py-4 font-bold">Último Mto.</th>
-                  <th className="px-6 py-4 font-bold">Último Uso</th>
-                  <th className="px-6 py-4 font-bold">Clave</th>
+                  <th className="px-5 py-4 font-bold shrink-0">Molde</th>
+                  <th className="px-5 py-4 font-bold text-center">Ver.</th>
+                  <th className="px-5 py-4 font-bold text-center">Pieza</th>
+                  <th className="px-5 py-4 font-bold text-center">Rep.</th>
+                  <th className="px-5 py-4 font-bold text-center">Usos / Límite</th>
+                  <th className="px-5 py-4 font-bold text-center">Estado Uso</th>
+                  <th className="px-5 py-4 font-bold text-center">Alertas (Nivel)</th>
+                  <th className="px-5 py-4 font-bold">Último Mto.</th>
+                  <th className="px-5 py-4 font-bold">Último Uso</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -264,8 +260,7 @@ export function MoldsReviewModal({ isOpen, onClose }: { isOpen: boolean; onClose
                   </tr>
                 ) : processedData.length > 0 ? (
                   processedData.map((item, idx) => {
-                    const limit = getMoldLimit(item.pieza);
-                    const status = getMoldStatus(item.cantidadUsos, limit);
+                    const status = item.estadoContador;
                     
                     return (
                       <motion.tr 
@@ -275,34 +270,51 @@ export function MoldsReviewModal({ isOpen, onClose }: { isOpen: boolean; onClose
                         key={item.clave} 
                         className="transition-colors hover:bg-gray-50/80 group"
                       >
-                        <td className="px-6 py-4 font-bold text-gray-800 font-mono">{item.codHer}</td>
-                        <td className="px-6 py-4 text-center text-gray-600 font-medium">{item.version}</td>
-                        <td className="px-6 py-4 text-center text-gray-600 font-medium">{item.pieza}</td>
-                        <td className="px-6 py-4 text-center text-gray-600 font-medium">{item.repeticion}</td>
+                        <td className="px-5 py-4 font-bold text-gray-800 font-mono">
+                          {item.codHer}
+                          <div className="text-[10px] text-gray-400 font-normal mt-0.5" title={item.clave}>{item.clave}</div>
+                        </td>
+                        <td className="px-5 py-4 text-center text-gray-600 font-medium">{item.version}</td>
+                        <td className="px-5 py-4 text-center text-gray-600 font-medium">{item.pieza}</td>
+                        <td className="px-5 py-4 text-center text-gray-600 font-medium">{item.repeticion}</td>
                         
-                        <td className="px-6 py-4 text-center">
+                        <td className="px-5 py-4 text-center">
                           <div className="flex items-center justify-center gap-1.5">
                             <span className={`font-bold ${
-                              status === 'Alerta' ? 'text-red-600' :
-                              status === 'Precaución' ? 'text-amber-600' :
+                              status === 'ALERTA' ? 'text-red-600' :
+                              status === 'PRECAUCION' ? 'text-amber-600' :
                               'text-emerald-600'
                             }`}>
                               {item.cantidadUsos}
                             </span>
                             <span className="text-gray-300">/</span>
-                            <span className="text-gray-500 font-medium">{limit}</span>
+                            <span className="text-gray-500 font-medium">{item.limiteUsos}</span>
                           </div>
                         </td>
 
-                        <td className="px-6 py-4 text-center">
-                          <StatusBadge status={status} />
+                        <td className="px-5 py-4 text-center">
+                          <StatusBadge status={status as any} />
+                        </td>
+                        
+                        <td className="px-5 py-4 text-center">
+                           {item.alertaNivelAlto ? (
+                              <div className="flex flex-col items-center gap-1 tooltip-group">
+                                 <div className={`px-2 py-1 rounded-md text-[10px] font-bold inline-flex items-center gap-1 uppercase tracking-wide
+                                    ${item.ultimoUsoNivel === 'ALTO' ? 'bg-red-100 text-red-700 border border-red-200 shadow-sm' : 'bg-orange-100 text-orange-700 border border-orange-200 shadow-sm'}`}>
+                                    <ShieldAlert className="w-3.5 h-3.5" />
+                                    {item.ultimoUsoNivel === 'ALTO' ? 'Revisión Nivel' : 'Hist. Nivel Alto'}
+                                 </div>
+                                 <span className="text-[10px] text-gray-500">
+                                    {item.usosNivelAlto} usos ≥ Nivel 5
+                                 </span>
+                              </div>
+                           ) : (
+                              <span className="text-gray-400 text-xs italic">—</span>
+                           )}
                         </td>
 
-                        <td className="px-6 py-4 text-gray-600 whitespace-nowrap text-xs">{formatDate(item.fechaReleaseMant)}</td>
-                        <td className="px-6 py-4 text-gray-600 whitespace-nowrap text-xs">{formatDate(item.ultimaFechaUso)}</td>
-                        <td className="px-6 py-4 text-gray-400 font-mono text-[10px] max-w-[150px] truncate" title={item.clave}>
-                          {item.clave}
-                        </td>
+                        <td className="px-5 py-4 text-gray-600 whitespace-nowrap text-xs">{formatDate(item.fechaReleaseMant)}</td>
+                        <td className="px-5 py-4 text-gray-600 whitespace-nowrap text-xs">{formatDate(item.ultimaFechaUso)}</td>
                       </motion.tr>
                     );
                   })
@@ -357,28 +369,30 @@ const FilterButton = ({
   );
 };
 
-const StatusBadge = ({ status }: { status: MoldStatus }) => {
+const StatusBadge = ({ status }: { status: 'ALERTA' | 'PRECAUCION' | 'OK' }) => {
   switch (status) {
-    case 'Alerta':
+    case 'ALERTA':
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-red-100 text-red-700 border border-red-200">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-red-100 text-red-700 border border-red-200 shadow-sm">
           <AlertCircle className="w-3.5 h-3.5" />
           Alerta
         </span>
       );
-    case 'Precaución':
+    case 'PRECAUCION':
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-700 border border-amber-200">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-700 border border-amber-200 shadow-sm">
           <AlertTriangle className="w-3.5 h-3.5" />
           Precaución
         </span>
       );
     case 'OK':
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700 border border-emerald-200 shadow-sm">
           <CheckCircle2 className="w-3.5 h-3.5" />
           OK
         </span>
       );
+    default:
+      return null;
   }
 };

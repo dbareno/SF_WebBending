@@ -1,11 +1,13 @@
 # -*- coding: utf-8 -*-
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, BackgroundTasks
 from typing import Dict, Any, List, Optional
 from pydantic import BaseModel
 
 from backend.services.buffer_service import get_buffer_service, BufferService
-from backend.services.smart_buffer_service import get_smart_buffer_service, SmartBufferService
-from backend.services.molds_service import get_molds_data, MoldData
+from backend.services.smart_buffer_service import get_smart_buffer_service, SmartBufferService, OPERARIOS_VALIDOS
+from backend.services.molds_service import get_molds_data, refresh_molds_cache, get_cached_molds, MoldData
+from backend.services import cargue_registro_service
+from backend.services.shifts_service import get_shift_metrics
 from backend.utils.logger import api_logger
 
 router = APIRouter(
@@ -64,6 +66,26 @@ class EnableBatchRequest(BaseModel):
     ordenes: List[str]
 
 
+class PiezaRegistroRequest(BaseModel):
+    orden: str
+    posicion: str
+    zfer: Optional[str] = ""
+    molde_curvado: Optional[str] = ""
+    set_area: Optional[float] = 0.0
+    repeticion: int
+
+class RegistrarCargueRequest(BaseModel):
+    carro_id: int
+    id_cargue: int
+    horno: str
+    id_operario: str
+    piezas: List[PiezaRegistroRequest]
+
+
+class CalcularMasaRequest(BaseModel):
+    zfers: List[str]
+
+
 # ── Endpoints ──────────────────────────────────────────────────────────────────
 
 @router.get("/analysis")
@@ -89,7 +111,7 @@ async def get_buffer_molds() -> List[MoldData]:
     """
     try:
         api_logger.info("Iniciando consulta de herramentales tipo M")
-        result = get_molds_data()
+        result = refresh_molds_cache()
         return result
     except Exception as e:
         api_logger.error(f"Error en endpoint /buffer/molds: {str(e)}")
@@ -98,6 +120,7 @@ async def get_buffer_molds() -> List[MoldData]:
 
 @router.post("/smart/run")
 async def run_smart_buffer(
+    background_tasks: BackgroundTasks,
     service: SmartBufferService = Depends(get_smart_buffer_service)
 ) -> Dict[str, Any]:
     """
@@ -121,6 +144,10 @@ async def run_smart_buffer(
         api_logger.info(
             f"Buffer Smart completado: {result['resumen']['cargues_generados']} cargues"
         )
+        
+        # Guardar info de moldes en caché en segundo plano de manera silenciosa
+        background_tasks.add_task(refresh_molds_cache)
+        
         return result
     except RuntimeError as e:
         api_logger.error(f"Error en /buffer/smart/run: {str(e)}")
@@ -283,3 +310,117 @@ async def enable_piezas_batch(
     except Exception as e:
         api_logger.error(f"Error inesperado en /buffer/smart/enable-batch: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Error inesperado: {str(e)}")
+
+
+@router.post("/smart/calcular-masa")
+async def calcular_masa(body: CalcularMasaRequest) -> Dict[str, Any]:
+    """
+    Calcula la masa total para una lista de códigos ZFER (pre-cálculo para frontend).
+    Returns:
+        { masa_total: float, masas_por_zfer: { zfer: masa } }
+    """
+    try:
+        masas = cargue_registro_service.obtener_masa_zfer(body.zfers)
+        masa_total = round(sum(masas.values()), 4)
+        return {"masa_total": masa_total, "masas_por_zfer": masas}
+    except Exception as e:
+        api_logger.error(f"Error en /buffer/smart/calcular-masa: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Error al pre-calcular masa: {str(e)}")
+
+
+@router.get("/smart/operarios")
+async def get_operarios() -> List[Dict[str, str]]:
+    """
+    Retorna la lista de operarios válidos cargada desde Lista ID_Operario.txt.
+    [{"id": "100723", "nombre": "CASTELLANOS CARDOZO NESTOR FABIAN"}, ...]
+    """
+    return [{"id": k, "nombre": v} for k, v in sorted(OPERARIOS_VALIDOS.items())]
+
+
+@router.post("/smart/registrar")
+async def registrar_cargue(
+    body: RegistrarCargueRequest,
+) -> Dict[str, Any]:
+    """
+    Registra un cargue en SF_Cargue_SAP_Hornos_TEST.xlsx.
+
+    - Valida que el ID de operario esté en la lista autorizada.
+    - Consulta Masa_Real desde SAP ZFER para cada pieza.
+    - Appends nuevas filas al Excel de pruebas (nunca escribe en dbo.SF_Cargue_SAP_Hornos).
+
+    Returns:
+        {status, cargue_unico, filas_escritas, masa_total, masas_por_zfer}
+    """
+    # Validar operario
+    if body.id_operario not in OPERARIOS_VALIDOS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"ID de operario '{body.id_operario}' no está en la lista de operarios autorizados."
+        )
+
+    # Validar que haya piezas
+    if not body.piezas:
+        raise HTTPException(status_code=400, detail="El cargue no tiene piezas.")
+
+    try:
+        api_logger.info(
+            f"Registro cargue: carro_id={body.carro_id}, operario={body.id_operario}, "
+            f"piezas={len(body.piezas)}, horno={body.horno}"
+        )
+        resultado = cargue_registro_service.registrar_cargue(
+            carro_id=body.carro_id,
+            id_cargue=body.id_cargue,
+            horno=body.horno,
+            id_operario=body.id_operario,
+            piezas=[p.dict() for p in body.piezas],
+        )
+        api_logger.info(f"Cargue registrado: {resultado['cargue_unico']}")
+        return resultado
+
+    except RuntimeError as e:
+        api_logger.error(f"Error en /buffer/smart/registrar: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+    except Exception as e:
+        api_logger.error(f"Error inesperado en /buffer/smart/registrar: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Error inesperado: {str(e)}")
+
+@router.get("/smart/molds-cache", response_model=List[MoldData])
+async def get_buffer_molds_cache() -> List[MoldData]:
+    """
+    Retorna la lectura rápida del caché JSON de moldes M.
+    No llama a Base de Datos (a menos que el caché no exista).
+    """
+    try:
+        return get_cached_molds()
+    except Exception as e:
+        api_logger.error(f"Error en endpoint /smart/molds-cache: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/smart/shift-metrics")
+async def api_get_shift_metrics() -> List[Dict[str, Any]]:
+    """
+    Retorna los 3 turnos (T1, T2, T3) del 'Día Lógico' actual basándose 
+    en la hora del servidor, junto con la suma de Set Area de los 
+    cargues registrados en ese período temporal (SF_Cargue_SAP_Hornos_TEST).
+    """
+    try:
+        metrics = get_shift_metrics()
+        return metrics
+    except Exception as e:
+        api_logger.error(f"Error en endpoint /smart/shift-metrics: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/smart/cargues-turno")
+async def api_get_cargues_turno() -> List[Dict[str, Any]]:
+    """
+    Retorna el historial de cargues (agrupados) realizados durante el
+    turno actual. Incluye count de piezas y estado de subida a SAP.
+    """
+    try:
+        from backend.services.cargue_registro_service import get_cargues_turno_actual
+        return get_cargues_turno_actual()
+    except Exception as e:
+        api_logger.error(f"Error en endpoint /smart/cargues-turno: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))

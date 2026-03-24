@@ -12,10 +12,13 @@ import {
     CheckCircle,
     XCircle,
     ChevronDown,
-    ChevronRight
+    ChevronRight,
+    Send
 } from 'lucide-react'
 import api from '../lib/api'
 import { MoldsReviewModal } from '../components/MoldsReviewModal'
+import { RegistroCargueModal } from '../components/RegistroCargueModal'
+import { CarguesTurnoPanel } from '../components/CarguesTurnoPanel'
 
 // Interfaces
 interface KPIs {
@@ -23,6 +26,13 @@ interface KPIs {
     critical_pieces: number
     avg_wait_hours: number
     max_wait_hours: number
+}
+
+interface ShiftMetric {
+    turno: string
+    inicio: string
+    fin: string
+    set_area: number
 }
 
 interface BufferData {
@@ -65,9 +75,12 @@ interface SmartPosicion {
     color_toc?: string
     vehiculo: string
     molde_curvado?: string
+    composicion?: string
+    posicion?: string
     es_compleja?: boolean
     cargue_tipo_compleja?: string
     molde_disponible?: number
+    zfer?: string
 }
 
 interface SmartCargue {
@@ -130,6 +143,11 @@ interface PiezaExcluida {
     motivo_pieza: string
     comentario_general: string
     timestamp_rechazo: string
+}
+
+interface Operario {
+    id: string
+    nombre: string
 }
 
 const HORNO_COLORS: Record<string, string> = {
@@ -245,6 +263,27 @@ function SmartBufferTab({
 
     const [acceptedCargues, setAcceptedCargues] = useState<number[]>([])
     const [acceptLoading, setAcceptLoading] = useState<number | null>(null)
+
+    // ── Lista de operarios válidos (cargada una sola vez) ──────────────────────
+    const [operarios, setOperarios] = useState<Operario[]>([])
+    React.useEffect(() => {
+        api.get('/buffer/smart/operarios')
+            .then(res => setOperarios(res.data))
+            .catch(err => console.warn('No se pudo cargar lista de operarios:', err))
+    }, [])
+
+    // ── Estado del Modal de Registro de Cargue ─────────────────────────────────
+    const [registroSelectedCargue, setRegistroSelectedCargue] = useState<SmartCargue | null>(null)
+
+    const handleRegistrationSuccess = (carroId: number) => {
+        setRegistroSelectedCargue(null)
+        if (smartResult) {
+            onSmartResultUpdate({
+                ...smartResult,
+                cargues: smartResult.cargues.filter((c: any) => c.carro_id !== carroId)
+            } as SmartResult)
+        }
+    }
 
     React.useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
@@ -835,17 +874,12 @@ function SmartBufferTab({
                                                                             <button
                                                                                 onClick={(e) => {
                                                                                     e.stopPropagation()
-                                                                                    handleAcceptCargue(c)
+                                                                                    setRegistroSelectedCargue(c)
                                                                                 }}
-                                                                                disabled={acceptLoading === c.carro_id}
-                                                                                className="flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-lg bg-green-500 text-white shadow-sm hover:bg-green-600 transition disabled:opacity-50"
+                                                                                className="flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 shadow-sm hover:bg-indigo-100 transition"
                                                                             >
-                                                                                {acceptLoading === c.carro_id ? (
-                                                                                    <div className="animate-spin rounded-full h-4 w-4 border-t-2 border-b-2 border-green-100" />
-                                                                                ) : (
-                                                                                    <CheckCircle className="w-4 h-4" />
-                                                                                )}
-                                                                                Aceptar Cargue
+                                                                                <Send className="w-4 h-4" />
+                                                                                Registrar Cargue
                                                                             </button>
                                                                             <button
                                                                                 onClick={(e) => {
@@ -1524,7 +1558,17 @@ function SmartBufferTab({
                     </div>
                 )
             }
-        </div >
+
+            {registroSelectedCargue && (
+                <RegistroCargueModal
+                    cargue={registroSelectedCargue}
+                    inventarioMoldes={smartResult?.inventario_moldes}
+                    operarios={operarios}
+                    onClose={() => setRegistroSelectedCargue(null)}
+                    onSuccess={handleRegistrationSuccess}
+                />
+            )}
+        </div>
     )
 }
 
@@ -1535,7 +1579,22 @@ export default function Buffer() {
     const [loading, setLoading] = useState(true)
     const [searchTerm, setSearchTerm] = useState('')
     const [activeTab, setActiveTab] = useState<'status' | 'smart'>('status')
+    
+    // Shift Metrics State
+    const [shiftMetrics, setShiftMetrics] = useState<ShiftMetric[]>([])
+    const [shiftMetricsLoading, setShiftMetricsLoading] = useState(false)
 
+    const fetchShiftMetrics = async () => {
+        setShiftMetricsLoading(true)
+        try {
+            const response = await api.get('/buffer/smart/shift-metrics')
+            setShiftMetrics(response.data)
+        } catch (error) {
+            console.error('Error fetching shift metrics:', error)
+        } finally {
+            setShiftMetricsLoading(false)
+        }
+    }
 
     const fetchData = async () => {
         setLoading(true)
@@ -1552,6 +1611,7 @@ export default function Buffer() {
 
     useEffect(() => {
         fetchData()
+        fetchShiftMetrics()
     }, [])
 
     // Filter table data
@@ -1797,6 +1857,57 @@ export default function Buffer() {
                 </div>
             </div>
 
+            {/* Shift Metrics UI (Global Dashboard) */}
+            <div className="bg-white rounded-xl shadow-sm p-4 border border-indigo-50">
+                <div className="flex items-center justify-between mb-3 border-b border-gray-100 pb-2">
+                    <h3 className="text-sm font-bold text-indigo-900 flex items-center gap-2">
+                        <Clock className="w-4 h-4 text-indigo-500" />
+                        Recuento de Set área por turno
+                    </h3>
+                    <button 
+                        onClick={fetchShiftMetrics} 
+                        disabled={shiftMetricsLoading}
+                        className="text-xs flex items-center gap-1 text-gray-500 hover:text-indigo-600 transition disabled:opacity-50"
+                    >
+                        <RefreshCw className={`w-3 h-3 ${shiftMetricsLoading ? 'animate-spin' : ''}`} />
+                        Actualizar Turnos
+                    </button>
+                </div>
+                
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {shiftMetricsLoading && shiftMetrics.length === 0 ? (
+                        <div className="col-span-3 text-center text-xs text-gray-400 py-4 animate-pulse">
+                            Calculando cruces temporales y procesando Set Área de los cargues...
+                        </div>
+                    ) : shiftMetrics.map((sm, i) => {
+                        const isCurrent = new Date() >= new Date(sm.inicio) && new Date() < new Date(sm.fin);
+                        return (
+                            <div key={i} className={`rounded-xl p-3 border transition-all ${isCurrent ? 'bg-indigo-50 border-indigo-200 shadow-sm relative overflow-hidden' : 'bg-gray-50 border-gray-100 opacity-80'}`}>
+                                {isCurrent && (
+                                    <div className="absolute top-0 left-0 w-1 h-full bg-indigo-500"></div>
+                                )}
+                                <div className="flex justify-between items-start">
+                                    <div>
+                                        <div className="flex items-center gap-2">
+                                            <h4 className={`font-black text-lg ${isCurrent ? 'text-indigo-800' : 'text-gray-700'}`}>{sm.turno}</h4>
+                                            {isCurrent && <span className="bg-indigo-100 text-indigo-800 text-[9px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider">Actual</span>}
+                                        </div>
+                                        <p className="text-[11px] font-medium text-gray-500 mt-0.5">
+                                            {new Date(sm.inicio).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', hour12: false})} - {new Date(sm.fin).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', hour12: false})}
+                                        </p>
+                                    </div>
+                                    <div className="text-right">
+                                        <p className={`text-2xl font-black ${isCurrent ? 'text-indigo-600' : 'text-gray-600'}`}>
+                                            {sm.set_area > 0 ? sm.set_area.toFixed(2) : '0.00'}
+                                        </p>
+                                        <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Set área producido</p>
+                                    </div>
+                                </div>
+                            </div>
+                        )
+                    })}
+                </div>
+            </div>
 
             {/* Buffer Smart UI */}
             {activeTab === 'smart' && (
@@ -2145,6 +2256,7 @@ export default function Buffer() {
                     </>
                 )}
             </>}
+        <CarguesTurnoPanel />
         </div>
     )
 }
