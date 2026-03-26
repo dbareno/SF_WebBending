@@ -189,7 +189,7 @@ def registrar_cargue(
     masa_total = round(sum(masas_por_zfer.get(p.get("zfer", ""), 0.0) for p in piezas), 4)
 
     filas_a_insertar = []
-    fecha_str = fecha_ahora.strftime("%Y-%m-%d %H:%M:%S")
+    fecha_str = fecha_ahora.strftime("%Y%m%d %H:%M:%S")
 
     for pieza in piezas:
         zfer = str(pieza.get("zfer", "")).strip()
@@ -279,8 +279,8 @@ def get_cargues_turno_actual() -> List[Dict]:
     if not turno_activo:
         return []
 
-    inicio_str = turno_activo["inicio"].strftime('%Y-%m-%d %H:%M:%S')
-    fin_str = turno_activo["fin"].strftime('%Y-%m-%d %H:%M:%S')
+    inicio_str = turno_activo["inicio"].strftime('%Y%m%d %H:%M:%S')
+    fin_str = turno_activo["fin"].strftime('%Y%m%d %H:%M:%S')
 
     query = f"""
         SELECT 
@@ -353,3 +353,142 @@ def get_cargues_turno_actual() -> List[Dict]:
         print(f"Error cargando el historial del turno actual: {e}")
         
     return resultados
+
+
+def get_detalle_cargues_turno(inicio_dt: datetime, fin_dt: datetime) -> list:
+    """
+    Consulta todos los cargues de SF_Cargue_SAP_Hornos en el rango dado y hace
+    LEFT JOIN con VW_CAMBIOESTADO (DB Comercial) para enriquecer cada fila con
+    vehículo (TXT_MATERIAL), pieza (PartName) y nivel (AGPLevel).
+
+    Retorna lista de cargues agrupados por Cargue_Unico, cada uno con su
+    lista de piezas detallada.
+    """
+    from backend.services.smart_buffer_service import cargar_operarios
+
+    inicio_str = inicio_dt.strftime('%Y%m%d %H:%M:%S')
+    fin_str = fin_dt.strftime('%Y%m%d %H:%M:%S')
+
+    query_cargues = f"""
+        SELECT
+            Cargue_Unico, Orden, Id_operario, Posicion, Horno, Molde,
+            Tipo_Cargue, Set_area, Cargado_SAP, Fecha_cargue_PowerAPP,
+            Repeticion, Masa
+        FROM dbo.SF_Cargue_SAP_Hornos
+        WHERE Fecha_cargue_PowerAPP >= '{inicio_str}'
+          AND Fecha_cargue_PowerAPP < '{fin_str}'
+          AND Cargue_Unico IS NOT NULL AND Cargue_Unico <> ''
+        ORDER BY Fecha_cargue_PowerAPP DESC
+    """
+
+    try:
+        driver = db_configs.smartfactory.DRIVER
+        import platform
+        if platform.system() != 'Windows' and driver == 'SQL Server':
+            driver = 'ODBC Driver 18 for SQL Server'
+
+        conn_sf_str = (
+            f"Driver={{{driver}}};"
+            f"Server={db_configs.smartfactory.SERVER};"
+            f"Database={db_configs.smartfactory.DB};"
+            f"UID={db_configs.smartfactory.USER};"
+            f"PWD={db_configs.smartfactory.PASSWORD};"
+            "TrustServerCertificate=yes;"
+        )
+
+        with pyodbc.connect(conn_sf_str) as conn:
+            df_cargues = pd.read_sql(query_cargues, conn)
+
+    except Exception as e:
+        print(f"Error consultando SF_Cargue_SAP_Hornos para detalle: {e}")
+        return []
+
+    if df_cargues.empty:
+        return []
+
+    # Enriquecer con datos de VW_CAMBIOESTADO (vehículo, pieza, nivel)
+    ordenes_unicas = df_cargues['Orden'].astype(str).unique().tolist()
+    ordenes_sql = "', '".join(ordenes_unicas)
+    query_vw = f"""
+        SELECT DISTINCT ORDEN, TXT_MATERIAL AS Vehiculo, PartName AS Pieza, AGPLevel AS NivelAGP
+        FROM dbo.VW_CAMBIOESTADO WITH (NOLOCK)
+        WHERE TIPO_NOTIF = 'APROBADO'
+          AND PTO_TRABAJO = '06CURVAD'
+          AND ORDEN IN ('{ordenes_sql}')
+    """
+
+    df_vw = pd.DataFrame()
+    try:
+        conn_com_str = (
+            f"Driver={{{driver}}};"
+            f"Server={db_configs.comercial.SERVER};"
+            f"Database={db_configs.comercial.DB};"
+            f"UID={db_configs.comercial.USER};"
+            f"PWD={db_configs.comercial.PASSWORD};"
+            "TrustServerCertificate=yes;"
+        )
+        with pyodbc.connect(conn_com_str) as conn:
+            df_vw = pd.read_sql(query_vw, conn)
+    except Exception as e:
+        print(f"Warning: no se pudo consultar VW_CAMBIOESTADO para enrichment: {e}")
+
+    # Merge enriquecido
+    df_cargues['Orden'] = df_cargues['Orden'].astype(str)
+    if not df_vw.empty:
+        df_vw['ORDEN'] = df_vw['ORDEN'].astype(str)
+        df_cargues = df_cargues.merge(
+            df_vw[['ORDEN', 'Vehiculo', 'Pieza', 'NivelAGP']],
+            left_on='Orden', right_on='ORDEN', how='left'
+        ).drop(columns=['ORDEN'], errors='ignore')
+    else:
+        df_cargues['Vehiculo'] = None
+        df_cargues['Pieza'] = None
+        df_cargues['NivelAGP'] = None
+
+    operarios_map = cargar_operarios()
+
+    # Agrupar por Cargue_Unico
+    resultado = []
+    for cargue_unico, grupo in df_cargues.groupby('Cargue_Unico', sort=False):
+        primera = grupo.iloc[0]
+        op_id = str(primera.get('Id_operario') or '').strip()
+        op_nombre = operarios_map.get(op_id, op_id)
+
+        fecha_reg = primera.get('Fecha_cargue_PowerAPP')
+        fecha_reg_str = fecha_reg.strftime('%Y-%m-%dT%H:%M:%S') if pd.notnull(fecha_reg) else None
+
+        piezas_lista = []
+        for _, row in grupo.iterrows():
+            hora_str = None
+            if pd.notnull(row.get('Fecha_cargue_PowerAPP')):
+                hora_str = row['Fecha_cargue_PowerAPP'].strftime('%H:%M')
+            piezas_lista.append({
+                "orden":        str(row.get('Orden') or ''),
+                "vehiculo":     str(row.get('Vehiculo') or '') if pd.notnull(row.get('Vehiculo')) else '',
+                "pieza":        str(row.get('Pieza') or '') if pd.notnull(row.get('Pieza')) else '',
+                "molde":        str(row.get('Molde') or ''),
+                "nivel":        str(row.get('NivelAGP') or '') if pd.notnull(row.get('NivelAGP')) else '',
+                "tipo_cargue":  str(row.get('Tipo_Cargue') or ''),
+                "posicion":     str(row.get('Posicion') or ''),
+                "hora":         hora_str,
+                "horno":        str(row.get('Horno') or ''),
+                "set_area":     float(row.get('Set_area') or 0.0),
+                "cargado_sap":  int(row.get('Cargado_SAP') or 0),
+            })
+
+        sap_enviado = any(p['cargado_sap'] == 1 for p in piezas_lista)
+        set_area_total = round(sum(p['set_area'] for p in piezas_lista), 4)
+
+        resultado.append({
+            "cargue_unico":    str(cargue_unico),
+            "horno":           str(primera.get('Horno') or ''),
+            "tipo_cargue":     str(primera.get('Tipo_Cargue') or ''),
+            "operario_id":     op_id,
+            "operario_nombre": op_nombre,
+            "fecha_registro":  fecha_reg_str,
+            "set_area_total":  set_area_total,
+            "sap_enviado":     sap_enviado,
+            "piezas":          piezas_lista,
+        })
+
+    return resultado
