@@ -1,5 +1,6 @@
 # Build stage
-FROM node:20-slim as build-stage
+# Cambiamos a la imagen completa de Node 20 por ser más estable con módulos nativos (esbuild, rollup)
+FROM node:20 as build-stage
 
 WORKDIR /app
 
@@ -15,8 +16,8 @@ ARG VITE_WS_URL
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 ENV VITE_WS_URL=$VITE_WS_URL
 
-# Aumentar límite de memoria para evitar errores de OOM durante el build
-ENV NODE_OPTIONS="--max-old-space-size=2048"
+# Aumentamos más el límite de memoria (4GB) para manejar Plotly.js y Vite 7 durante el build
+ENV NODE_OPTIONS="--max-old-space-size=4096"
 
 # Ejecutamos vite build directamente saltándonos tsc (Type Check) para ahorrar memoria y tiempo
 RUN npx vite build
