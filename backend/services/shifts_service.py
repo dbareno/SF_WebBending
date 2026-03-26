@@ -114,6 +114,51 @@ def get_current_shifts(now: Optional[datetime] = None) -> List[Dict]:
         
     return current_bd["shifts"]
 
+
+def get_produccion_ultimos_dias(n_dias: int = 3) -> list:
+    """
+    Calcula el Set Área producido en los últimos n_dias días lógicos,
+    excluyendo duplicados y reprocesos (filtro CV_REP = 'Regular').
+
+    Reutiliza ProductionService.get_production_dashboard() ya existente.
+
+    Returns:
+        Lista de dicts [{fecha, area_m2, piezas}] ordenada cronológicamente.
+    """
+    from backend.services.production_service import ProductionService
+
+    hoy = datetime.now().date()
+    start = hoy - timedelta(days=n_dias)
+
+    service = ProductionService()
+    try:
+        data = service.get_production_dashboard(
+            start_date=start.strftime("%Y-%m-%d"),
+            end_date=hoy.strftime("%Y-%m-%d 23:59:59"),
+            cv_rep_filters=["Regular"],
+        )
+    except Exception as e:
+        print(f"Error en get_produccion_ultimos_dias: {e}")
+        return []
+
+    # Rellenar días sin producción para que siempre haya n_dias entradas
+    daily_map: dict = {}
+    for row in data.get("daily", []):
+        daily_map[row["Date_Only"]] = row
+
+    resultado = []
+    for i in range(n_dias):
+        fecha = (hoy - timedelta(days=n_dias - 1 - i)).strftime("%Y-%m-%d")
+        row = daily_map.get(fecha, {"Date_Only": fecha, "piezas": 0, "area_m2": 0.0})
+        resultado.append({
+            "fecha": fecha,
+            "area_m2": round(float(row.get("area_m2", 0)), 4),
+            "piezas": int(row.get("piezas", 0)),
+        })
+
+    return resultado
+
+
 def get_shift_metrics(now: Optional[datetime] = None) -> List[Dict]:
     """
     Obtiene los turnos del día lógico actual y calcula el Set Área 
@@ -142,9 +187,9 @@ def get_shift_metrics(now: Optional[datetime] = None) -> List[Dict]:
             "TrustServerCertificate=yes;"
         )
         
-        # Format datetimes exactly as SQL Server string 'YYYY-MM-DD HH:MM:SS'
-        earliest_str = earliest_dt.strftime('%Y-%m-%d %H:%M:%S')
-        latest_str = latest_dt.strftime('%Y-%m-%d %H:%M:%S')
+        # Format datetimes exactly as SQL Server unambiguous string 'YYYYMMDD HH:MM:SS'
+        earliest_str = earliest_dt.strftime('%Y%m%d %H:%M:%S')
+        latest_str = latest_dt.strftime('%Y%m%d %H:%M:%S')
         
         query = f"""
             SELECT Fecha_cargue_PowerAPP, Set_area 
@@ -162,8 +207,11 @@ def get_shift_metrics(now: Optional[datetime] = None) -> List[Dict]:
                 s["fin"] = s["fin"].isoformat()
             return shifts
             
-        # Parse Dates
-        df_logico['Fecha_cargue_PowerAPP'] = pd.to_datetime(df_logico['Fecha_cargue_PowerAPP'], errors='coerce')
+        # Parse Dates (safely remove timezone if present)
+        df_dt = pd.to_datetime(df_logico['Fecha_cargue_PowerAPP'], errors='coerce')
+        if df_dt.dt.tz is not None:
+            df_dt = df_dt.dt.tz_localize(None)
+        df_logico['Fecha_cargue_PowerAPP'] = df_dt
         # Ensure Numeric Set Area
         df_logico['Set_area'] = pd.to_numeric(df_logico['Set_area'], errors='coerce').fillna(0.0)
         

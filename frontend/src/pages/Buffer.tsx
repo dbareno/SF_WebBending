@@ -13,7 +13,9 @@ import {
     XCircle,
     ChevronDown,
     ChevronRight,
-    Send
+    Send,
+    History,
+    BarChart3
 } from 'lucide-react'
 import api from '../lib/api'
 import { MoldsReviewModal } from '../components/MoldsReviewModal'
@@ -150,6 +152,48 @@ interface Operario {
     nombre: string
 }
 
+// ── Nuevas interfaces para los paneles de detalle ───────────────────────────
+interface PiezaDetalleCargue {
+    orden: string
+    vehiculo: string
+    pieza: string
+    molde: string
+    nivel: string
+    tipo_cargue: string
+    posicion: string
+    hora: string | null
+    horno: string
+    set_area: number
+    cargado_sap: number
+}
+
+interface CargueDetalle {
+    cargue_unico: string
+    horno: string
+    tipo_cargue: string
+    operario_id: string
+    operario_nombre: string
+    fecha_registro: string | null
+    set_area_total: number
+    sap_enviado: boolean
+    piezas: PiezaDetalleCargue[]
+}
+
+interface ProduccionDia {
+    fecha: string
+    area_m2: number
+    piezas: number
+}
+
+interface HistorialFilters {
+    fechaInicio: string
+    fechaFin: string
+    turno: string
+    horno: string
+    orden: string
+    vehiculo: string
+}
+
 const HORNO_COLORS: Record<string, string> = {
     h1: 'bg-blue-100 text-blue-800',
     h2: 'bg-indigo-100 text-indigo-800',
@@ -261,9 +305,6 @@ function SmartBufferTab({
         }
     }
 
-    const [acceptedCargues, setAcceptedCargues] = useState<number[]>([])
-    const [acceptLoading, setAcceptLoading] = useState<number | null>(null)
-
     // ── Lista de operarios válidos (cargada una sola vez) ──────────────────────
     const [operarios, setOperarios] = useState<Operario[]>([])
     React.useEffect(() => {
@@ -298,32 +339,6 @@ function SmartBufferTab({
         return () => document.removeEventListener('mousedown', handleClickOutside)
     }, [])
 
-    const handleAcceptCargue = async (cargue: SmartCargue) => {
-        try {
-            setAcceptLoading(cargue.carro_id)
-            const payload = {
-                carro_id: cargue.carro_id,
-                id_cargue: cargue.id_cargue,
-                horno: cargue.horno,
-                piezas_cargue: Object.values(cargue.posiciones)
-                    .filter(p => p !== null)
-                    .map(p => {
-                        const pb = p!;
-                        const realDisp = smartResult?.inventario_moldes?.[pb.molde_curvado || '']?.disponible ?? pb.molde_disponible;
-                        return { ...pb, molde_disponible: realDisp };
-                    })
-            }
-            
-            await api.post('/buffer/smart/accept', payload)
-
-            setAcceptedCargues(prev => [...prev, cargue.carro_id])
-        } catch (err) {
-            console.error(err)
-            alert('Hubo un error al aceptar el cargue')
-        } finally {
-            setAcceptLoading(null)
-        }
-    }
 
     const getUniqueOptions = (attr: string): string[] => {
         if (!smartResult) return [];
@@ -776,7 +791,6 @@ function SmartBufferTab({
                             emoji: '🗓️',
                             items: smartResult.cargues.filter(c => 
                                 c.estado === 'Programado hoy' && 
-                                !acceptedCargues.includes(c.carro_id) &&
                                 (selectedHornos.length === 0 || selectedHornos.includes(c.horno)) &&
                                 matchesAdvancedFilter(c)
                             ),
@@ -787,7 +801,6 @@ function SmartBufferTab({
                             emoji: '⏳',
                             items: smartResult.cargues.filter(c => 
                                 c.estado === 'Pendiente' && 
-                                !acceptedCargues.includes(c.carro_id) &&
                                 (selectedHornos.length === 0 || selectedHornos.includes(c.horno)) &&
                                 matchesAdvancedFilter(c)
                             ),
@@ -798,7 +811,6 @@ function SmartBufferTab({
                             emoji: '🛑',
                             items: smartResult.cargues.filter(c => 
                                 c.estado === 'Falta Molde' && 
-                                !acceptedCargues.includes(c.carro_id) &&
                                 (selectedHornos.length === 0 || selectedHornos.includes(c.horno)) &&
                                 matchesAdvancedFilter(c)
                             ),
@@ -1572,6 +1584,111 @@ function SmartBufferTab({
     )
 }
 
+// ── Sub-componente compartido: fila colapsable por Cargue_Unico ───────────────
+function CargueDetalleRow({
+    cargue,
+    expanded,
+    onToggle,
+}: {
+    cargue: CargueDetalle
+    expanded: boolean
+    onToggle: () => void
+}) {
+    // Extraer número de cargue del tipo_cargue ("Cargue 5" → 5)
+    const idCargue = parseInt((cargue.tipo_cargue || '').replace(/\D/g, ''), 10)
+    const imgSrc = isNaN(idCargue) ? null : `/cargues_img/Cargue${idCargue}_comp.jpg`
+
+    return (
+        <div className="border border-gray-100 rounded-xl overflow-hidden shadow-sm">
+            {/* Cabecera clic-able */}
+            <button
+                onClick={onToggle}
+                className="w-full flex items-center justify-between px-4 py-2.5 bg-gray-50 hover:bg-gray-100 transition text-left"
+            >
+                <div className="flex items-center gap-3">
+                    <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform ${expanded ? 'rotate-180' : ''}`} />
+                    <div>
+                        <div className="flex items-center gap-2">
+                            <span className="text-xs font-bold text-gray-800">{cargue.tipo_cargue || cargue.cargue_unico.slice(0, 24)}</span>
+                            <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                                cargue.horno.includes('h') ? 'bg-blue-100 text-blue-700' : 'bg-orange-100 text-orange-700'
+                            }`}>{cargue.horno.toUpperCase()}</span>
+                            <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                                cargue.sap_enviado ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'
+                            }`}>{cargue.sap_enviado ? 'SAP ✓' : 'SAP pendiente'}</span>
+                        </div>
+                        <p className="text-[10px] text-gray-400 mt-0.5">
+                            {cargue.operario_nombre} · {cargue.fecha_registro ? new Date(cargue.fecha_registro).toLocaleString('es', {hour:'2-digit', minute:'2-digit', day:'2-digit', month:'2-digit'}) : ''}
+                        </p>
+                    </div>
+                </div>
+                <div className="text-right shrink-0">
+                    <p className="text-sm font-black text-indigo-600">{cargue.set_area_total.toFixed(3)}</p>
+                    <p className="text-[9px] text-gray-400 font-bold uppercase">Set m²</p>
+                </div>
+            </button>
+
+            {/* Contenido expandido */}
+            {expanded && (
+                <div className="p-3 border-t border-gray-100 bg-white">
+                    <div className="flex gap-4">
+                        {/* Imagen del cargue */}
+                        {imgSrc && (
+                            <div className="shrink-0 w-28">
+                                <img
+                                    src={imgSrc}
+                                    alt={`Esquema ${cargue.tipo_cargue}`}
+                                    className="w-full rounded-lg border border-gray-100 object-contain bg-slate-50"
+                                    onError={e => { (e.target as HTMLImageElement).style.display = 'none' }}
+                                />
+                            </div>
+                        )}
+                        {/* Tabla de piezas */}
+                        <div className="flex-1 overflow-x-auto">
+                            <table className="w-full text-[11px] text-left">
+                                <thead>
+                                    <tr className="text-gray-400 uppercase text-[9px] font-bold border-b border-gray-100">
+                                        <th className="pb-1 pr-2">Pos</th>
+                                        <th className="pb-1 pr-2">Orden</th>
+                                        <th className="pb-1 pr-2">Vehículo</th>
+                                        <th className="pb-1 pr-2">Pieza</th>
+                                        <th className="pb-1 pr-2">Molde</th>
+                                        <th className="pb-1 pr-2">Niv.</th>
+                                        <th className="pb-1 pr-2">Set m²</th>
+                                        <th className="pb-1 pr-2">Hora</th>
+                                        <th className="pb-1">SAP</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-gray-50">
+                                    {cargue.piezas.map((p, pi) => (
+                                        <tr key={pi} className="hover:bg-gray-50">
+                                            <td className="py-1 pr-2 font-bold text-gray-600">{p.posicion}</td>
+                                            <td className="py-1 pr-2 font-mono">{p.orden}</td>
+                                            <td className="py-1 pr-2 max-w-[120px] truncate" title={p.vehiculo}>{p.vehiculo || '—'}</td>
+                                            <td className="py-1 pr-2 max-w-[80px] truncate" title={p.pieza}>{p.pieza || '—'}</td>
+                                            <td className="py-1 pr-2">{p.molde || '—'}</td>
+                                            <td className="py-1 pr-2">
+                                                <span className="bg-purple-50 text-purple-700 px-1 rounded font-bold">{p.nivel || '—'}</span>
+                                            </td>
+                                            <td className="py-1 pr-2 font-semibold text-indigo-600">{p.set_area?.toFixed(3)}</td>
+                                            <td className="py-1 pr-2 text-gray-400">{p.hora || '—'}</td>
+                                            <td className="py-1">
+                                                <span className={`font-bold ${p.cargado_sap === 1 ? 'text-green-600' : 'text-amber-500'}`}>
+                                                    {p.cargado_sap === 1 ? '✓' : '0'}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            )}
+        </div>
+    )
+}
+
 // ============================================================
 
 export default function Buffer() {
@@ -1584,6 +1701,27 @@ export default function Buffer() {
     const [shiftMetrics, setShiftMetrics] = useState<ShiftMetric[]>([])
     const [shiftMetricsLoading, setShiftMetricsLoading] = useState(false)
 
+    // Producción últimos días
+    const [produccionDias, setProduccionDias] = useState<ProduccionDia[]>([])
+    const [produccionDiasLoading, setProduccionDiasLoading] = useState(false)
+
+    // Modal detalle de turno
+    const [shiftDetailModal, setShiftDetailModal] = useState<ShiftMetric | null>(null)
+    const [shiftDetailData, setShiftDetailData] = useState<CargueDetalle[]>([])
+    const [shiftDetailLoading, setShiftDetailLoading] = useState(false)
+    const [shiftDetailExpanded, setShiftDetailExpanded] = useState<string | null>(null)
+
+    // Modal histórico
+    const [historicalOpen, setHistoricalOpen] = useState(false)
+    const [historicalFilters, setHistoricalFilters] = useState<HistorialFilters>({
+        fechaInicio: new Date().toISOString().slice(0, 10),
+        fechaFin: new Date().toISOString().slice(0, 10),
+        turno: '', horno: '', orden: '', vehiculo: ''
+    })
+    const [historicalData, setHistoricalData] = useState<CargueDetalle[]>([])
+    const [historicalLoading, setHistoricalLoading] = useState(false)
+    const [historicalExpanded, setHistoricalExpanded] = useState<string | null>(null)
+
     const fetchShiftMetrics = async () => {
         setShiftMetricsLoading(true)
         try {
@@ -1593,6 +1731,57 @@ export default function Buffer() {
             console.error('Error fetching shift metrics:', error)
         } finally {
             setShiftMetricsLoading(false)
+        }
+    }
+
+    const fetchProduccionDias = async () => {
+        setProduccionDiasLoading(true)
+        try {
+            const response = await api.get('/buffer/smart/produccion-dias?n_dias=3')
+            setProduccionDias(response.data)
+        } catch (error) {
+            console.error('Error fetching produccion dias:', error)
+        } finally {
+            setProduccionDiasLoading(false)
+        }
+    }
+
+    const openShiftDetail = async (sm: ShiftMetric) => {
+        setShiftDetailModal(sm)
+        setShiftDetailExpanded(null)
+        setShiftDetailLoading(true)
+        setShiftDetailData([])
+        try {
+            const response = await api.get(
+                `/buffer/smart/shift-detail?inicio=${sm.inicio}&fin=${sm.fin}`
+            )
+            setShiftDetailData(response.data)
+        } catch (error) {
+            console.error('Error fetching shift detail:', error)
+        } finally {
+            setShiftDetailLoading(false)
+        }
+    }
+
+    const fetchHistorial = async () => {
+        setHistoricalLoading(true)
+        setHistoricalData([])
+        setHistoricalExpanded(null)
+        try {
+            const body: any = {
+                fecha_inicio: historicalFilters.fechaInicio,
+                fecha_fin: historicalFilters.fechaFin,
+            }
+            if (historicalFilters.turno) body.turno = historicalFilters.turno
+            if (historicalFilters.horno) body.horno = historicalFilters.horno
+            if (historicalFilters.orden) body.orden = historicalFilters.orden
+            if (historicalFilters.vehiculo) body.vehiculo = historicalFilters.vehiculo
+            const response = await api.post('/buffer/smart/historial-cargues', body)
+            setHistoricalData(response.data)
+        } catch (error) {
+            console.error('Error fetching historial:', error)
+        } finally {
+            setHistoricalLoading(false)
         }
     }
 
@@ -1612,6 +1801,7 @@ export default function Buffer() {
     useEffect(() => {
         fetchData()
         fetchShiftMetrics()
+        fetchProduccionDias()
     }, [])
 
     // Filter table data
@@ -1857,57 +2047,256 @@ export default function Buffer() {
                 </div>
             </div>
 
-            {/* Shift Metrics UI (Global Dashboard) */}
-            <div className="bg-white rounded-xl shadow-sm p-4 border border-indigo-50">
-                <div className="flex items-center justify-between mb-3 border-b border-gray-100 pb-2">
-                    <h3 className="text-sm font-bold text-indigo-900 flex items-center gap-2">
-                        <Clock className="w-4 h-4 text-indigo-500" />
-                        Recuento de Set área por turno
+            {/* ── Shift Metrics + Últimos Días ───────────────────────────── */}
+            <div className="bg-white rounded-xl shadow-sm p-3 border border-indigo-50">
+                {/* Header */}
+                <div className="flex items-center justify-between mb-2 pb-2 border-b border-gray-100">
+                    <h3 className="text-sm font-bold text-indigo-900 flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5 text-indigo-500" />
+                        Set Área por Turno
                     </h3>
-                    <button 
-                        onClick={fetchShiftMetrics} 
-                        disabled={shiftMetricsLoading}
-                        className="text-xs flex items-center gap-1 text-gray-500 hover:text-indigo-600 transition disabled:opacity-50"
-                    >
-                        <RefreshCw className={`w-3 h-3 ${shiftMetricsLoading ? 'animate-spin' : ''}`} />
-                        Actualizar Turnos
-                    </button>
+                    <div className="flex items-center gap-2">
+                        <button
+                            onClick={() => { setHistoricalFilters(f => ({ ...f, fechaInicio: new Date().toISOString().slice(0,10), fechaFin: new Date().toISOString().slice(0,10) })); setHistoricalOpen(true) }}
+                            className="text-xs flex items-center gap-1 text-violet-600 hover:text-violet-800 font-semibold transition border border-violet-200 bg-violet-50 hover:bg-violet-100 rounded-lg px-2 py-1"
+                        >
+                            <History className="w-3 h-3" />
+                            Historial
+                        </button>
+                        <button
+                            onClick={() => { fetchShiftMetrics(); fetchProduccionDias(); }}
+                            disabled={shiftMetricsLoading}
+                            className="text-xs flex items-center gap-1 text-gray-500 hover:text-indigo-600 transition disabled:opacity-50"
+                        >
+                            <RefreshCw className={`w-3 h-3 ${shiftMetricsLoading ? 'animate-spin' : ''}`} />
+                            Actualizar
+                        </button>
+                    </div>
                 </div>
-                
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+
+                {/* Grid compacto: 3 turnos + 1 panel de días */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                    {/* Tarjetas de turno — compactas y clic-ables */}
                     {shiftMetricsLoading && shiftMetrics.length === 0 ? (
-                        <div className="col-span-3 text-center text-xs text-gray-400 py-4 animate-pulse">
-                            Calculando cruces temporales y procesando Set Área de los cargues...
+                        <div className="col-span-3 text-center text-[11px] text-gray-400 py-3 animate-pulse">
+                            Calculando métricas de turno...
                         </div>
                     ) : shiftMetrics.map((sm, i) => {
-                        const isCurrent = new Date() >= new Date(sm.inicio) && new Date() < new Date(sm.fin);
+                        const isCurrent = new Date() >= new Date(sm.inicio) && new Date() < new Date(sm.fin)
                         return (
-                            <div key={i} className={`rounded-xl p-3 border transition-all ${isCurrent ? 'bg-indigo-50 border-indigo-200 shadow-sm relative overflow-hidden' : 'bg-gray-50 border-gray-100 opacity-80'}`}>
-                                {isCurrent && (
-                                    <div className="absolute top-0 left-0 w-1 h-full bg-indigo-500"></div>
-                                )}
-                                <div className="flex justify-between items-start">
+                            <button
+                                key={i}
+                                onClick={() => openShiftDetail(sm)}
+                                className={`text-left rounded-lg p-2.5 border transition-all relative overflow-hidden group
+                                    ${isCurrent
+                                        ? 'bg-indigo-50 border-indigo-200 shadow-sm hover:shadow-md hover:bg-indigo-100'
+                                        : 'bg-gray-50 border-gray-100 opacity-80 hover:opacity-100 hover:bg-gray-100'
+                                    }`}
+                            >
+                                {isCurrent && <div className="absolute top-0 left-0 w-0.5 h-full bg-indigo-500" />}
+                                <div className="flex justify-between items-center">
                                     <div>
-                                        <div className="flex items-center gap-2">
-                                            <h4 className={`font-black text-lg ${isCurrent ? 'text-indigo-800' : 'text-gray-700'}`}>{sm.turno}</h4>
-                                            {isCurrent && <span className="bg-indigo-100 text-indigo-800 text-[9px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider">Actual</span>}
+                                        <div className="flex items-center gap-1.5">
+                                            <span className={`font-black text-sm ${isCurrent ? 'text-indigo-800' : 'text-gray-700'}`}>{sm.turno}</span>
+                                            {isCurrent && <span className="bg-indigo-500 text-white text-[8px] font-bold px-1 py-0.5 rounded uppercase">Live</span>}
                                         </div>
-                                        <p className="text-[11px] font-medium text-gray-500 mt-0.5">
-                                            {new Date(sm.inicio).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', hour12: false})} - {new Date(sm.fin).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', hour12: false})}
+                                        <p className="text-[10px] text-gray-400 mt-0.5 font-medium">
+                                            {new Date(sm.inicio).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', hour12:false})}–{new Date(sm.fin).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', hour12:false})}
                                         </p>
                                     </div>
                                     <div className="text-right">
-                                        <p className={`text-2xl font-black ${isCurrent ? 'text-indigo-600' : 'text-gray-600'}`}>
+                                        <p className={`text-lg font-black leading-none ${isCurrent ? 'text-indigo-600' : 'text-gray-600'}`}>
                                             {sm.set_area > 0 ? sm.set_area.toFixed(2) : '0.00'}
                                         </p>
-                                        <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Set área producido</p>
+                                        <p className="text-[9px] text-gray-400 font-bold uppercase tracking-wide mt-0.5">Set m²</p>
                                     </div>
                                 </div>
-                            </div>
+                                <p className="text-[9px] text-indigo-400 mt-1.5 font-medium text-right opacity-0 group-hover:opacity-100 transition">Ver detalle →</p>
+                            </button>
                         )
                     })}
+
+                    {/* Panel Últimos 3 Días — 4to recuadro */}
+                    <div className="rounded-lg p-2.5 border border-emerald-100 bg-emerald-50/50">
+                        <div className="flex items-center gap-1 mb-1.5">
+                            <BarChart3 className="w-3 h-3 text-emerald-600" />
+                            <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-wide">Últimos 3 Días</span>
+                            {produccionDiasLoading && <RefreshCw className="w-2.5 h-2.5 text-emerald-500 animate-spin ml-auto" />}
+                        </div>
+                        <div className="space-y-1">
+                            {produccionDias.length === 0 && !produccionDiasLoading ? (
+                                <p className="text-[10px] text-gray-400 italic">Sin datos</p>
+                            ) : produccionDias.map((d, i) => {
+                                const isHoy = d.fecha === new Date().toISOString().slice(0,10)
+                                return (
+                                    <div key={i} className="flex justify-between items-center">
+                                        <span className={`text-[10px] font-medium ${isHoy ? 'text-emerald-700' : 'text-gray-500'}`}>
+                                            {isHoy ? 'Hoy' : new Date(d.fecha + 'T12:00:00').toLocaleDateString('es', {weekday:'short', day:'numeric'})}
+                                        </span>
+                                        <div className="flex items-center gap-1">
+                                            <span className={`text-xs font-black ${isHoy ? 'text-emerald-600' : 'text-gray-600'}`}>{d.area_m2.toFixed(2)}</span>
+                                            <span className="text-[9px] text-gray-400">m²</span>
+                                        </div>
+                                    </div>
+                                )
+                            })}
+                        </div>
+                        <p className="text-[9px] text-gray-400 mt-1.5 italic leading-tight">Sin duplicados ni reprocesos</p>
+                    </div>
                 </div>
             </div>
+
+            {/* ── Modal Detalle de Turno ────────────────────────────────── */}
+            {shiftDetailModal && (
+                <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+                    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] flex flex-col">
+                        {/* Header */}
+                        <div className="px-5 py-4 border-b flex items-center justify-between shrink-0">
+                            <div>
+                                <h3 className="font-bold text-base text-gray-800 flex items-center gap-2">
+                                    <Clock className="w-4 h-4 text-indigo-500" />
+                                    Detalle — {shiftDetailModal.turno}
+                                    <span className="text-xs font-normal text-gray-400">
+                                        {new Date(shiftDetailModal.inicio).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',hour12:false})} – {new Date(shiftDetailModal.fin).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',hour12:false})}
+                                    </span>
+                                </h3>
+                                {shiftDetailData.length > 0 && (
+                                    <p className="text-xs text-gray-500 mt-0.5">
+                                        {shiftDetailData.length} cargues · {shiftDetailData.reduce((s,c)=>s+c.piezas.length,0)} piezas · {shiftDetailData.reduce((s,c)=>s+c.set_area_total,0).toFixed(3)} m² Set Área
+                                    </p>
+                                )}
+                            </div>
+                            <button onClick={() => setShiftDetailModal(null)} className="p-2 rounded-full hover:bg-gray-100 text-gray-400 hover:text-gray-700 transition">
+                                <XCircle className="w-5 h-5" />
+                            </button>
+                        </div>
+                        {/* Body */}
+                        <div className="flex-1 overflow-y-auto p-4 space-y-2">
+                            {shiftDetailLoading ? (
+                                <div className="flex items-center justify-center py-12 text-indigo-400">
+                                    <RefreshCw className="w-6 h-6 animate-spin mr-2" /> Cargando detalle...
+                                </div>
+                            ) : shiftDetailData.length === 0 ? (
+                                <div className="text-center py-10 text-gray-400 text-sm">No hay cargues registrados en este turno.</div>
+                            ) : shiftDetailData.map(c => (
+                                <CargueDetalleRow key={c.cargue_unico} cargue={c} expanded={shiftDetailExpanded === c.cargue_unico} onToggle={() => setShiftDetailExpanded(prev => prev === c.cargue_unico ? null : c.cargue_unico)} />
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* ── Modal Historial Histórico ─────────────────────────────── */}
+            {historicalOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+                    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col">
+                        {/* Header */}
+                        <div className="px-5 py-4 border-b flex items-center justify-between shrink-0">
+                            <h3 className="font-bold text-base text-gray-800 flex items-center gap-2">
+                                <History className="w-4 h-4 text-violet-500" /> Consulta Histórica de Cargues
+                            </h3>
+                            <button onClick={() => setHistoricalOpen(false)} className="p-2 rounded-full hover:bg-gray-100 text-gray-400 hover:text-gray-700 transition">
+                                <XCircle className="w-5 h-5" />
+                            </button>
+                        </div>
+                        {/* Filtros */}
+                        <div className="px-5 py-3 border-b bg-gray-50 shrink-0">
+                            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                                <div className="space-y-1">
+                                    <label className="text-[10px] font-bold text-gray-500 uppercase">Fecha Inicio</label>
+                                    <input type="date" value={historicalFilters.fechaInicio}
+                                        onChange={e => setHistoricalFilters(f=>({...f, fechaInicio: e.target.value}))}
+                                        className="w-full text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-violet-300" />
+                                </div>
+                                <div className="space-y-1">
+                                    <label className="text-[10px] font-bold text-gray-500 uppercase">Fecha Fin</label>
+                                    <input type="date" value={historicalFilters.fechaFin}
+                                        onChange={e => setHistoricalFilters(f=>({...f, fechaFin: e.target.value}))}
+                                        className="w-full text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-violet-300" />
+                                </div>
+                                <div className="space-y-1">
+                                    <label className="text-[10px] font-bold text-gray-500 uppercase">Turno</label>
+                                    <select value={historicalFilters.turno}
+                                        onChange={e => setHistoricalFilters(f=>({...f, turno: e.target.value}))}
+                                        className="w-full text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-violet-300 bg-white">
+                                        <option value="">Todos</option>
+                                        <option value="T1">T1</option>
+                                        <option value="T2">T2</option>
+                                        <option value="T3">T3</option>
+                                    </select>
+                                </div>
+                                <div className="space-y-1">
+                                    <label className="text-[10px] font-bold text-gray-500 uppercase">Horno</label>
+                                    <select value={historicalFilters.horno}
+                                        onChange={e => setHistoricalFilters(f=>({...f, horno: e.target.value}))}
+                                        className="w-full text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-violet-300 bg-white">
+                                        <option value="">Todos</option>
+                                        <option value="h1">H1</option>
+                                        <option value="h2">H2</option>
+                                        <option value="h9">H9</option>
+                                        <option value="h10">H10</option>
+                                        <option value="s1">S1</option>
+                                        <option value="s2">S2</option>
+                                        <option value="s3">S3</option>
+                                    </select>
+                                </div>
+                                <div className="space-y-1">
+                                    <label className="text-[10px] font-bold text-gray-500 uppercase">Op (Orden)</label>
+                                    <input type="text" placeholder="número de orden" value={historicalFilters.orden}
+                                        onChange={e => setHistoricalFilters(f=>({...f, orden: e.target.value}))}
+                                        className="w-full text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-violet-300" />
+                                </div>
+                                <div className="space-y-1">
+                                    <label className="text-[10px] font-bold text-gray-500 uppercase">Vehículo</label>
+                                    <input type="text" placeholder="buscar vehículo..." value={historicalFilters.vehiculo}
+                                        onChange={e => setHistoricalFilters(f=>({...f, vehiculo: e.target.value}))}
+                                        className="w-full text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-violet-300" />
+                                </div>
+                            </div>
+                            {/* Accesos rápidos de fecha */}
+                            <div className="flex items-center gap-2 mt-2">
+                                <span className="text-[10px] text-gray-400 font-semibold">Acceso rápido:</span>
+                                {[
+                                    { label: 'Hoy', fn: () => { const t = new Date().toISOString().slice(0,10); setHistoricalFilters(f=>({...f, fechaInicio:t, fechaFin:t})) }},
+                                    { label: 'Ayer', fn: () => { const y = new Date(Date.now()-86400000).toISOString().slice(0,10); setHistoricalFilters(f=>({...f, fechaInicio:y, fechaFin:y})) }},
+                                    { label: 'Últ. 7 días', fn: () => { const t=new Date().toISOString().slice(0,10); const s=new Date(Date.now()-6*86400000).toISOString().slice(0,10); setHistoricalFilters(f=>({...f, fechaInicio:s, fechaFin:t})) }},
+                                ].map(q => (
+                                    <button key={q.label} onClick={q.fn}
+                                        className="text-[10px] font-semibold px-2 py-0.5 rounded-md border border-violet-200 text-violet-600 hover:bg-violet-50 transition">
+                                        {q.label}
+                                    </button>
+                                ))}
+                                <button onClick={fetchHistorial} disabled={historicalLoading}
+                                    className="ml-auto flex items-center gap-1.5 px-4 py-1.5 text-xs font-bold text-white bg-violet-600 hover:bg-violet-700 rounded-lg disabled:opacity-50 transition shadow-sm">
+                                    {historicalLoading ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Search className="w-3 h-3" />}
+                                    Buscar
+                                </button>
+                            </div>
+                        </div>
+                        {/* Resultados */}
+                        <div className="flex-1 overflow-y-auto p-4 space-y-2">
+                            {historicalLoading ? (
+                                <div className="flex items-center justify-center py-12 text-violet-400">
+                                    <RefreshCw className="w-6 h-6 animate-spin mr-2" /> Buscando...
+                                </div>
+                            ) : historicalData.length === 0 ? (
+                                <div className="text-center py-10 text-gray-400 text-sm">
+                                    {historicalLoading ? '' : 'Aplica filtros y presiona Buscar.'}
+                                </div>
+                            ) : (
+                                <>
+                                    <div className="text-xs text-gray-500 mb-2 font-medium">
+                                        {historicalData.length} cargues · {historicalData.reduce((s,c)=>s+c.piezas.length,0)} piezas · {historicalData.reduce((s,c)=>s+c.set_area_total,0).toFixed(3)} m² Set Área
+                                    </div>
+                                    {historicalData.map(c => (
+                                        <CargueDetalleRow key={c.cargue_unico} cargue={c} expanded={historicalExpanded === c.cargue_unico} onToggle={() => setHistoricalExpanded(prev => prev === c.cargue_unico ? null : c.cargue_unico)} />
+                                    ))}
+                                </>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* Buffer Smart UI */}
             {activeTab === 'smart' && (
