@@ -7,7 +7,8 @@ from backend.services.buffer_service import get_buffer_service, BufferService
 from backend.services.smart_buffer_service import get_smart_buffer_service, SmartBufferService, OPERARIOS_VALIDOS
 from backend.services.molds_service import get_molds_data, refresh_molds_cache, get_cached_molds, MoldData
 from backend.services import cargue_registro_service
-from backend.services.shifts_service import get_shift_metrics
+from backend.services.shifts_service import get_shift_metrics, get_produccion_ultimos_dias
+from backend.services.cargue_registro_service import get_detalle_cargues_turno
 from backend.utils.logger import api_logger
 
 router = APIRouter(
@@ -79,6 +80,15 @@ class RegistrarCargueRequest(BaseModel):
 
 class CalcularMasaRequest(BaseModel):
     zfers: List[str]
+
+
+class HistorialCarguesRequest(BaseModel):
+    fecha_inicio: str          # ISO, e.g. '2026-03-25'
+    fecha_fin: str             # ISO, e.g. '2026-03-26'
+    turno: Optional[str] = None          # 'T1' | 'T2' | 'T3' | None = todos
+    horno: Optional[str] = None          # e.g. 'h1' (parcial, insensible a may.)
+    orden: Optional[str] = None          # número de orden exacto
+    vehiculo: Optional[str] = None       # búsqueda parcial en nombre de vehículo
 
 
 # ── Endpoints ──────────────────────────────────────────────────────────────────
@@ -428,4 +438,135 @@ async def api_get_cargues_turno() -> List[Dict[str, Any]]:
         return get_cargues_turno_actual()
     except Exception as e:
         api_logger.error(f"Error en endpoint /smart/cargues-turno: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/smart/shift-detail")
+async def api_get_shift_detail(
+    turno: Optional[str] = None,
+    inicio: Optional[str] = None,
+    fin: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    """
+    Retorna el detalle de todos los cargues registrados en un turno dado.
+    Se puede pasar `inicio` y `fin` como ISO strings para cualquier ventana temporal.
+    Si no se pasan, usa el turno activo actual.
+
+    Cada item del resultado incluye piezas con vehículo, pieza, molde, nivel,
+    posición, hora y estado SAP. Agrupado por Cargue_Unico.
+    """
+    from datetime import datetime as dt
+    from backend.services.shifts_service import get_current_shifts
+
+    try:
+        if inicio and fin:
+            inicio_dt = dt.fromisoformat(inicio)
+            fin_dt = dt.fromisoformat(fin)
+        else:
+            shifts = get_current_shifts()
+            turno_target = turno or None
+            shift = None
+            if turno_target:
+                shift = next((s for s in shifts if s["turno"] == turno_target), None)
+            if not shift:
+                now = dt.now()
+                shift = next((s for s in shifts if s["inicio"] <= now < s["fin"]), shifts[0])
+            inicio_dt = shift["inicio"]
+            fin_dt = shift["fin"]
+
+        result = get_detalle_cargues_turno(inicio_dt, fin_dt)
+        return result
+    except Exception as e:
+        api_logger.error(f"Error en /smart/shift-detail: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/smart/produccion-dias")
+async def api_get_produccion_dias(n_dias: int = 3) -> List[Dict[str, Any]]:
+    """
+    Retorna el Set Área producido en los últimos n_dias días lógicos,
+    excluyendo duplicados y reprocesos (solo producción 'Regular').
+    """
+    try:
+        return get_produccion_ultimos_dias(n_dias=n_dias)
+    except Exception as e:
+        api_logger.error(f"Error en /smart/produccion-dias: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/smart/historial-cargues")
+async def api_historial_cargues(
+    body: HistorialCarguesRequest,
+) -> List[Dict[str, Any]]:
+    """
+    Consulta histórica de cargues con filtros opcionales.
+
+    - `fecha_inicio` / `fecha_fin` : ventana de búsqueda (obligatorio).
+    - `turno`  : 'T1' | 'T2' | 'T3' — si se pasa, restringe al horario de ese turno
+                 para CADA día dentro del rango.
+    - `horno`  : filtro parcial insensible a mayúsculas.
+    - `orden`  : número de orden exacto.
+    - `vehiculo`: filtro parcial insensible a mayúsculas en nombre del vehículo.
+    """
+    from datetime import datetime as dt
+    from backend.services.shifts_service import SHIFT_RULES, _get_logical_day_boundaries
+
+    try:
+        inicio_dt = dt.fromisoformat(body.fecha_inicio)
+        fin_dt = dt.fromisoformat(body.fecha_fin).replace(hour=23, minute=59, second=59)
+
+        # Si se pide un turno específico, ampliamos el rango para cubrir los
+        # posibles desplazamientos de día (e.g. T1 que empieza la noche anterior).
+        # Luego filtramos pieza a pieza en Python.
+        query_inicio = inicio_dt.replace(hour=0, minute=0, second=0)
+        query_fin = fin_dt
+
+        cargues = get_detalle_cargues_turno(query_inicio, query_fin)
+
+        # ── Filtro por turno ──────────────────────────────────────────────────
+        if body.turno:
+            from backend.services.shifts_service import get_current_shifts
+            # Construir ventanas de turno para cada día del rango
+            ventanas_turno = []
+            cursor = inicio_dt.date()
+            while cursor <= fin_dt.date():
+                bd = _get_logical_day_boundaries(cursor)
+                for s in bd["shifts"]:
+                    if s["turno"] == body.turno:
+                        ventanas_turno.append((s["inicio"], s["fin"]))
+                cursor += __import__('datetime').timedelta(days=1)
+
+            def en_ventana(fecha_str):
+                if not fecha_str:
+                    return False
+                try:
+                    ts = dt.fromisoformat(fecha_str)
+                except Exception:
+                    return False
+                return any(v[0] <= ts < v[1] for v in ventanas_turno)
+
+            cargues = [c for c in cargues if en_ventana(c.get("fecha_registro"))]
+
+        # ── Filtros textuales ─────────────────────────────────────────────────
+        if body.horno:
+            h_lower = body.horno.lower()
+            cargues = [c for c in cargues if h_lower in c.get("horno", "").lower()]
+
+        if body.orden:
+            cargues = [
+                c for c in cargues
+                if any(p["orden"] == body.orden for p in c.get("piezas", []))
+            ]
+
+        if body.vehiculo:
+            v_lower = body.vehiculo.lower()
+            cargues = [
+                c for c in cargues
+                if any(v_lower in p.get("vehiculo", "").lower() for p in c.get("piezas", []))
+            ]
+
+        return cargues
+
+    except Exception as e:
+        api_logger.error(f"Error en /smart/historial-cargues: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))

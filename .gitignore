@@ -66,3 +66,4 @@ backend/smart_buffer/xlsx_db/Control Cargue Herramentales.xlsx
 diag_output.txt
 direct_diag.txt
 frontend/tsc_output.txt
+/backend/smart_buffer/xlsx_db
