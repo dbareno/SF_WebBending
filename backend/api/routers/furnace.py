@@ -7,7 +7,7 @@ API Router para análisis de horno
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
-from typing import Optional, Dict, List
+from typing import Optional, Dict, List, Any
 from datetime import datetime, timedelta
 import io
 import base64
@@ -467,4 +467,53 @@ async def analyze_downtime(request: RecipeAuditRequest):
 
     except Exception as e:
         api_logger.error(f"Error en análisis de tiempos muertos: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+class BatchDowntimeResponse(BaseModel):
+    """Respuesta para análisis de hornos batch en conjunto."""
+    success: bool
+    start_time: str
+    end_time: str
+    hornos: Dict[str, Any]  # Resultados independientes por cada horno batch
+    error: Optional[str] = None
+
+@router.post("/analyze-batch-downtime", response_model=BatchDowntimeResponse)
+async def api_analyze_batch_downtime(request: RecipeAuditRequest):
+    """
+    Ejecuta el análisis de tiempos muertos para múltiples Hornos Batch a la vez.
+    """
+    try:
+        from datetime import datetime, timedelta
+        start_dt = datetime.strptime(request.start_time, '%Y-%m-%d %H:%M:%S')
+        end_dt = start_dt + timedelta(hours=request.hours_duration)
+        end_time = end_dt.strftime('%Y-%m-%d %H:%M:%S')
+
+        api_logger.info(f"Análisis Batch TM: {request.start_time} - {end_time}")
+        
+        service = get_downtime_service()
+        hornos_batch = {
+            "H10": "01-HCV10",
+            "HS1": "01-HCS01",
+            "HS2": "01-HCS02",
+            "HS3": "01-HCS03",
+        }
+        
+        resultados = {}
+        for key, horno_id in hornos_batch.items():
+            res = service.analyze_batch_downtime(
+                horno=horno_id,
+                start_time=request.start_time,
+                end_time=end_time
+            )
+            resultados[key] = res
+            
+        return BatchDowntimeResponse(
+            success=True,
+            start_time=request.start_time,
+            end_time=end_time,
+            hornos=resultados
+        )
+        
+    except Exception as e:
+        api_logger.error(f"Error en análisis batch TM: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
