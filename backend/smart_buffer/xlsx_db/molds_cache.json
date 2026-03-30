@@ -14,7 +14,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "W77"
   },
   {
     "codHer": "0516",
@@ -31,7 +33,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "W70"
   },
   {
     "codHer": "0516",
@@ -48,7 +52,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "W25"
   },
   {
     "codHer": "0606",
@@ -58,14 +64,16 @@
     "repeticion": "1",
     "clave": "0606 000 000 1",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 1,
+    "cantidadUsos": 2,
     "limiteUsos": 10,
     "fechaReleaseMant": "2025-10-17 18:56",
-    "ultimaFechaUso": "2026-02-22 23:16",
-    "estadoContador": "OK",
-    "alertaNivelAlto": false,
-    "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimaFechaUso": "2026-03-28 01:51",
+    "estadoContador": "ALERTA",
+    "alertaNivelAlto": true,
+    "usosNivelAlto": 1,
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "HORNOS",
+    "puesto": "J50"
   },
   {
     "codHer": "0606",
@@ -75,14 +83,16 @@
     "repeticion": "2",
     "clave": "0606 000 000 2",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 1,
+    "cantidadUsos": 3,
     "limiteUsos": 10,
     "fechaReleaseMant": "2025-10-30 04:42",
-    "ultimaFechaUso": "2026-01-21 21:31",
-    "estadoContador": "OK",
-    "alertaNivelAlto": false,
-    "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimaFechaUso": "2026-03-29 10:01",
+    "estadoContador": "ALERTA",
+    "alertaNivelAlto": true,
+    "usosNivelAlto": 2,
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "HORNOS",
+    "puesto": "L102"
   },
   {
     "codHer": "0606",
@@ -92,14 +102,16 @@
     "repeticion": "4",
     "clave": "0606 000 000 4",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 2,
+    "cantidadUsos": 3,
     "limiteUsos": 10,
     "fechaReleaseMant": "2025-09-30 12:07",
-    "ultimaFechaUso": "2025-12-05 07:17",
-    "estadoContador": "OK",
-    "alertaNivelAlto": false,
-    "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimaFechaUso": "2026-03-27 13:51",
+    "estadoContador": "ALERTA",
+    "alertaNivelAlto": true,
+    "usosNivelAlto": 1,
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "HORNOS",
+    "puesto": "L78"
   },
   {
     "codHer": "0606",
@@ -109,14 +121,16 @@
     "repeticion": "7",
     "clave": "0606 000 000 7",
     "tipoMant": "",
-    "cantidadUsos": 5,
+    "cantidadUsos": 6,
     "limiteUsos": 10,
     "fechaReleaseMant": "2025-10-14 12:35",
-    "ultimaFechaUso": "2026-03-11 08:46",
+    "ultimaFechaUso": "2026-03-27 13:51",
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
-    "usosNivelAlto": 4,
-    "ultimoUsoNivel": "ALTO"
+    "usosNivelAlto": 5,
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "B10",
+    "puesto": "P99"
   },
   {
     "codHer": "0606",
@@ -126,14 +140,16 @@
     "repeticion": "8",
     "clave": "0606 000 000 8",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 2,
+    "cantidadUsos": 3,
     "limiteUsos": 10,
     "fechaReleaseMant": "2025-10-14 12:29",
-    "ultimaFechaUso": "2026-02-23 07:17",
+    "ultimaFechaUso": "2026-03-27 08:11",
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
-    "usosNivelAlto": 1,
-    "ultimoUsoNivel": "ALTO"
+    "usosNivelAlto": 2,
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "HORNOS",
+    "puesto": "L70"
   },
   {
     "codHer": "0606",
@@ -143,14 +159,16 @@
     "repeticion": "9",
     "clave": "0606 000 000 9",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 0,
+    "cantidadUsos": 1,
     "limiteUsos": 10,
     "fechaReleaseMant": "2025-10-14 12:07",
-    "ultimaFechaUso": null,
-    "estadoContador": "OK",
-    "alertaNivelAlto": false,
-    "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimaFechaUso": "2026-03-27 13:51",
+    "estadoContador": "ALERTA",
+    "alertaNivelAlto": true,
+    "usosNivelAlto": 1,
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "B10",
+    "puesto": "W323"
   },
   {
     "codHer": "0606",
@@ -167,7 +185,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H108"
   },
   {
     "codHer": "0730",
@@ -184,7 +204,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "B10",
+    "puesto": "M224"
   },
   {
     "codHer": "0730",
@@ -201,7 +223,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "HORNOS",
+    "puesto": "J55"
   },
   {
     "codHer": "0730",
@@ -218,7 +242,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "J43"
   },
   {
     "codHer": "0730",
@@ -235,7 +261,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "M253"
   },
   {
     "codHer": "0730",
@@ -252,7 +280,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "P57"
   },
   {
     "codHer": "0730",
@@ -269,7 +299,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "P27"
   },
   {
     "codHer": "0730",
@@ -286,7 +318,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "0730",
@@ -303,7 +337,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "0730",
@@ -320,7 +356,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "0730",
@@ -337,7 +375,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "0763",
@@ -354,7 +394,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "0794",
@@ -371,7 +413,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "M324"
   },
   {
     "codHer": "0794",
@@ -388,7 +432,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H269"
   },
   {
     "codHer": "0802",
@@ -405,7 +451,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "0856",
@@ -422,7 +470,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "P53"
   },
   {
     "codHer": "0924",
@@ -439,7 +489,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "P4"
   },
   {
     "codHer": "0963",
@@ -456,7 +508,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L19"
   },
   {
     "codHer": "0963",
@@ -473,7 +527,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H299"
   },
   {
     "codHer": "0964",
@@ -490,7 +546,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "P155"
   },
   {
     "codHer": "0964",
@@ -507,7 +565,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "K5"
   },
   {
     "codHer": "1005",
@@ -524,7 +584,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "M220"
   },
   {
     "codHer": "1009",
@@ -541,7 +603,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L88"
   },
   {
     "codHer": "1011",
@@ -558,7 +622,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "M250"
   },
   {
     "codHer": "1011",
@@ -575,7 +641,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L80"
   },
   {
     "codHer": "1016",
@@ -592,7 +660,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L27"
   },
   {
     "codHer": "1033",
@@ -609,7 +679,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "P188"
   },
   {
     "codHer": "1033",
@@ -626,7 +698,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1033",
@@ -643,7 +717,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "HORNOS",
+    "puesto": "L20"
   },
   {
     "codHer": "1033",
@@ -660,7 +736,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L80"
   },
   {
     "codHer": "1033",
@@ -670,14 +748,16 @@
     "repeticion": "6",
     "clave": "1033 012 000 6",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 0,
+    "cantidadUsos": 1,
     "limiteUsos": 10,
     "fechaReleaseMant": "2026-02-03 10:42",
-    "ultimaFechaUso": null,
+    "ultimaFechaUso": "2026-03-27 22:11",
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L66"
   },
   {
     "codHer": "1044",
@@ -694,7 +774,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H83"
   },
   {
     "codHer": "1073",
@@ -711,7 +793,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MATRICERIA",
+    "puesto": "SIN UVICACIO "
   },
   {
     "codHer": "1076",
@@ -728,7 +812,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L25"
   },
   {
     "codHer": "1076",
@@ -745,7 +831,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1076",
@@ -762,7 +850,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1088",
@@ -779,7 +869,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "W75"
   },
   {
     "codHer": "1090",
@@ -796,7 +888,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "W65"
   },
   {
     "codHer": "1103",
@@ -813,7 +907,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1103",
@@ -823,14 +919,16 @@
     "repeticion": "2",
     "clave": "1103 000 000 2",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 1,
+    "cantidadUsos": 2,
     "limiteUsos": 10,
     "fechaReleaseMant": "2026-03-20 04:30",
-    "ultimaFechaUso": "2026-03-20 07:01",
+    "ultimaFechaUso": "2026-03-26 18:31",
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "N42"
   },
   {
     "codHer": "1103",
@@ -847,7 +945,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "MEZANINE",
+    "puesto": "SIN UBICACION"
   },
   {
     "codHer": "1103",
@@ -864,7 +964,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "SIN UBICACION"
   },
   {
     "codHer": "1108",
@@ -881,7 +983,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H166"
   },
   {
     "codHer": "1110",
@@ -891,14 +995,16 @@
     "repeticion": "1",
     "clave": "1110 000 000 1",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 0,
+    "cantidadUsos": 1,
     "limiteUsos": 10,
-    "fechaReleaseMant": "2026-03-26 10:22",
-    "ultimaFechaUso": null,
+    "fechaReleaseMant": "2026-03-27 04:25",
+    "ultimaFechaUso": "2026-03-28 15:41",
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L110"
   },
   {
     "codHer": "1110",
@@ -908,14 +1014,16 @@
     "repeticion": "2",
     "clave": "1110 000 000 2",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 4,
+    "cantidadUsos": 7,
     "limiteUsos": 10,
     "fechaReleaseMant": "2025-12-19 10:45",
-    "ultimaFechaUso": "2026-03-12 02:46",
-    "estadoContador": "OK",
-    "alertaNivelAlto": false,
-    "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimaFechaUso": "2026-03-28 20:51",
+    "estadoContador": "ALERTA",
+    "alertaNivelAlto": true,
+    "usosNivelAlto": 1,
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L116"
   },
   {
     "codHer": "1110",
@@ -925,14 +1033,16 @@
     "repeticion": "3",
     "clave": "1110 000 000 3",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 8,
+    "cantidadUsos": 3,
     "limiteUsos": 10,
-    "fechaReleaseMant": "2025-11-26 04:15",
-    "ultimaFechaUso": "2026-03-26 09:41",
-    "estadoContador": "PRECAUCION",
+    "fechaReleaseMant": "2026-03-27 04:23",
+    "ultimaFechaUso": "2026-03-28 20:51",
+    "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H293"
   },
   {
     "codHer": "1110",
@@ -942,14 +1052,16 @@
     "repeticion": "4",
     "clave": "1110 000 000 4",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 0,
+    "cantidadUsos": 4,
     "limiteUsos": 10,
     "fechaReleaseMant": "2026-03-26 09:44",
-    "ultimaFechaUso": null,
+    "ultimaFechaUso": "2026-03-29 12:21",
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L38"
   },
   {
     "codHer": "1110",
@@ -959,14 +1071,16 @@
     "repeticion": "5",
     "clave": "1110 000 000 5",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 19,
+    "cantidadUsos": 24,
     "limiteUsos": 10,
     "fechaReleaseMant": "2025-06-29 12:09",
-    "ultimaFechaUso": "2026-03-26 01:51",
+    "ultimaFechaUso": "2026-03-30 14:11",
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 2,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1110",
@@ -976,14 +1090,16 @@
     "repeticion": "6",
     "clave": "1110 000 000 6",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 8,
+    "cantidadUsos": 11,
     "limiteUsos": 10,
     "fechaReleaseMant": "2025-01-22 20:24",
-    "ultimaFechaUso": "2026-03-26 01:51",
+    "ultimaFechaUso": "2026-03-28 20:51",
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1110",
@@ -993,14 +1109,16 @@
     "repeticion": "1",
     "clave": "1110 000 009 1",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 8,
+    "cantidadUsos": 11,
     "limiteUsos": 10,
     "fechaReleaseMant": "2025-10-06 20:06",
-    "ultimaFechaUso": "2026-03-11 23:46",
+    "ultimaFechaUso": "2026-03-29 08:21",
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 4,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "J7"
   },
   {
     "codHer": "1110",
@@ -1010,14 +1128,16 @@
     "repeticion": "2",
     "clave": "1110 000 009 2",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 10,
+    "cantidadUsos": 12,
     "limiteUsos": 10,
     "fechaReleaseMant": "2025-10-06 19:51",
-    "ultimaFechaUso": "2026-03-13 17:11",
+    "ultimaFechaUso": "2026-03-29 08:21",
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 3,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1110",
@@ -1034,7 +1154,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 2,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1110",
@@ -1044,14 +1166,16 @@
     "repeticion": "4",
     "clave": "1110 000 009 4",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 10,
+    "cantidadUsos": 12,
     "limiteUsos": 10,
     "fechaReleaseMant": "2025-10-06 20:02",
-    "ultimaFechaUso": "2026-03-13 17:11",
+    "ultimaFechaUso": "2026-03-28 02:52",
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 4,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1110",
@@ -1068,7 +1192,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 10,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "HORNOS",
+    "puesto": "J30"
   },
   {
     "codHer": "1110",
@@ -1085,7 +1211,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 9,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1110",
@@ -1102,7 +1230,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 6,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "HORNOS",
+    "puesto": "L114"
   },
   {
     "codHer": "1110",
@@ -1119,7 +1249,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1110",
@@ -1136,7 +1268,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 2,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "HORNOS",
+    "puesto": "SIN UBICACION"
   },
   {
     "codHer": "1116",
@@ -1146,14 +1280,16 @@
     "repeticion": "1",
     "clave": "1116 001 009 1",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 7,
+    "cantidadUsos": 8,
     "limiteUsos": 10,
     "fechaReleaseMant": "2025-11-24 02:04",
-    "ultimaFechaUso": "2026-03-20 15:31",
-    "estadoContador": "OK",
+    "ultimaFechaUso": "2026-03-27 03:11",
+    "estadoContador": "PRECAUCION",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H203"
   },
   {
     "codHer": "1119",
@@ -1170,7 +1306,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1119",
@@ -1187,7 +1325,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1119",
@@ -1204,7 +1344,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H211"
   },
   {
     "codHer": "1119",
@@ -1221,7 +1363,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "J14"
   },
   {
     "codHer": "1119",
@@ -1238,7 +1382,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1119",
@@ -1255,7 +1401,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1119",
@@ -1272,7 +1420,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H172"
   },
   {
     "codHer": "1127",
@@ -1289,7 +1439,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H252"
   },
   {
     "codHer": "1136",
@@ -1299,14 +1451,16 @@
     "repeticion": "1",
     "clave": "1136 000 009 1",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 13,
+    "cantidadUsos": 1,
     "limiteUsos": 10,
-    "fechaReleaseMant": "2025-11-24 02:50",
-    "ultimaFechaUso": "2026-03-26 04:41",
-    "estadoContador": "ALERTA",
+    "fechaReleaseMant": "2026-03-30 09:27",
+    "ultimaFechaUso": "2026-03-30 12:41",
+    "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H196"
   },
   {
     "codHer": "1136",
@@ -1316,14 +1470,16 @@
     "repeticion": "2",
     "clave": "1136 000 009 2",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 17,
+    "cantidadUsos": 19,
     "limiteUsos": 10,
     "fechaReleaseMant": "2025-10-01 03:27",
-    "ultimaFechaUso": "2026-03-25 08:31",
+    "ultimaFechaUso": "2026-03-30 02:11",
     "estadoContador": "ALERTA",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1136",
@@ -1340,7 +1496,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1136",
@@ -1350,14 +1508,16 @@
     "repeticion": "4",
     "clave": "1136 000 009 4",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 9,
+    "cantidadUsos": 12,
     "limiteUsos": 10,
     "fechaReleaseMant": "2025-09-14 01:03",
-    "ultimaFechaUso": "2026-03-25 17:11",
-    "estadoContador": "PRECAUCION",
+    "ultimaFechaUso": "2026-03-30 11:51",
+    "estadoContador": "ALERTA",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H256"
   },
   {
     "codHer": "1136",
@@ -1367,14 +1527,16 @@
     "repeticion": "5",
     "clave": "1136 000 009 5",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 7,
+    "cantidadUsos": 11,
     "limiteUsos": 10,
     "fechaReleaseMant": "2025-01-21 02:14",
-    "ultimaFechaUso": "2026-03-26 04:41",
-    "estadoContador": "OK",
+    "ultimaFechaUso": "2026-03-30 15:51",
+    "estadoContador": "ALERTA",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1136",
@@ -1384,14 +1546,16 @@
     "repeticion": "6",
     "clave": "1136 000 009 6",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 10,
+    "cantidadUsos": 13,
     "limiteUsos": 10,
     "fechaReleaseMant": "2024-11-08 10:38",
-    "ultimaFechaUso": "2026-03-26 04:41",
+    "ultimaFechaUso": "2026-03-29 22:51",
     "estadoContador": "ALERTA",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1140",
@@ -1408,7 +1572,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "SIN UBICACION "
   },
   {
     "codHer": "1159",
@@ -1425,7 +1591,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "J8"
   },
   {
     "codHer": "1175",
@@ -1442,7 +1610,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "N11"
   },
   {
     "codHer": "1175",
@@ -1459,7 +1629,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "J5"
   },
   {
     "codHer": "1177",
@@ -1476,7 +1648,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1177",
@@ -1493,7 +1667,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 2,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1177",
@@ -1510,7 +1686,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 2,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1177",
@@ -1527,7 +1705,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 3,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "B2",
+    "puesto": "P3"
   },
   {
     "codHer": "1177",
@@ -1544,7 +1724,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 2,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "HORNOS",
+    "puesto": "L40"
   },
   {
     "codHer": "1179",
@@ -1561,7 +1743,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "M299"
   },
   {
     "codHer": "1195",
@@ -1578,7 +1762,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MATRICERIA",
+    "puesto": "sin ubicacion"
   },
   {
     "codHer": "1211",
@@ -1595,7 +1781,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H262"
   },
   {
     "codHer": "1211",
@@ -1612,7 +1800,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H161"
   },
   {
     "codHer": "1224",
@@ -1629,7 +1819,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1229",
@@ -1646,7 +1838,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "P71"
   },
   {
     "codHer": "1229",
@@ -1663,7 +1857,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1231",
@@ -1680,7 +1876,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H282"
   },
   {
     "codHer": "1231",
@@ -1690,14 +1888,16 @@
     "repeticion": "5",
     "clave": "1231 000 000 5",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 3,
+    "cantidadUsos": 4,
     "limiteUsos": 10,
     "fechaReleaseMant": "2024-11-27 02:46",
-    "ultimaFechaUso": "2025-12-10 00:01",
+    "ultimaFechaUso": "2026-03-27 19:31",
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "P168"
   },
   {
     "codHer": "1234",
@@ -1714,7 +1914,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1244",
@@ -1731,7 +1933,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H300"
   },
   {
     "codHer": "1244",
@@ -1741,14 +1945,35 @@
     "repeticion": "10",
     "clave": "1244 000 000 10",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 0,
+    "cantidadUsos": 1,
     "limiteUsos": 1,
     "fechaReleaseMant": "2026-03-25 11:36",
+    "ultimaFechaUso": "2026-03-30 08:51",
+    "estadoContador": "ALERTA",
+    "alertaNivelAlto": false,
+    "usosNivelAlto": 0,
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "SIN UBICACION"
+  },
+  {
+    "codHer": "1244",
+    "codHerNorm": "1244",
+    "version": "000",
+    "pieza": "000",
+    "repeticion": "12",
+    "clave": "1244 000 000 12",
+    "tipoMant": "Mantenimiento Tipo 2",
+    "cantidadUsos": 0,
+    "limiteUsos": 1,
+    "fechaReleaseMant": "2026-03-27 16:19",
     "ultimaFechaUso": null,
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "calidad"
   },
   {
     "codHer": "1244",
@@ -1765,7 +1990,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "J6"
   },
   {
     "codHer": "1244",
@@ -1775,14 +2002,16 @@
     "repeticion": "3",
     "clave": "1244 000 000 3",
     "tipoMant": "",
-    "cantidadUsos": 0,
+    "cantidadUsos": 1,
     "limiteUsos": 1,
-    "fechaReleaseMant": "2026-03-25 18:32",
-    "ultimaFechaUso": null,
-    "estadoContador": "OK",
+    "fechaReleaseMant": "2026-03-28 13:31",
+    "ultimaFechaUso": "2026-03-30 13:11",
+    "estadoContador": "ALERTA",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "W98"
   },
   {
     "codHer": "1244",
@@ -1791,15 +2020,17 @@
     "pieza": "000",
     "repeticion": "5",
     "clave": "1244 000 000 5",
-    "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 0,
+    "tipoMant": "",
+    "cantidadUsos": 1,
     "limiteUsos": 1,
-    "fechaReleaseMant": "2026-03-25 10:04",
-    "ultimaFechaUso": null,
-    "estadoContador": "OK",
+    "fechaReleaseMant": "2026-03-27 19:56",
+    "ultimaFechaUso": "2026-03-29 23:11",
+    "estadoContador": "ALERTA",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L8"
   },
   {
     "codHer": "1244",
@@ -1811,12 +2042,14 @@
     "tipoMant": "Mantenimiento Tipo 2",
     "cantidadUsos": 0,
     "limiteUsos": 1,
-    "fechaReleaseMant": "2026-03-25 00:50",
+    "fechaReleaseMant": "2026-03-28 13:21",
     "ultimaFechaUso": null,
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L10"
   },
   {
     "codHer": "1244",
@@ -1826,14 +2059,16 @@
     "repeticion": "7",
     "clave": "1244 000 000 7",
     "tipoMant": "",
-    "cantidadUsos": 0,
+    "cantidadUsos": 1,
     "limiteUsos": 1,
-    "fechaReleaseMant": "2026-03-26 06:19",
-    "ultimaFechaUso": null,
-    "estadoContador": "OK",
+    "fechaReleaseMant": "2026-03-27 18:41",
+    "ultimaFechaUso": "2026-03-30 11:41",
+    "estadoContador": "ALERTA",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L9"
   },
   {
     "codHer": "1244",
@@ -1845,12 +2080,14 @@
     "tipoMant": "Mantenimiento Tipo 2",
     "cantidadUsos": 1,
     "limiteUsos": 1,
-    "fechaReleaseMant": "2026-03-24 03:43",
-    "ultimaFechaUso": "2026-03-24 04:51",
+    "fechaReleaseMant": "2026-03-28 04:01",
+    "ultimaFechaUso": "2026-03-28 05:11",
     "estadoContador": "ALERTA",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L17"
   },
   {
     "codHer": "1244",
@@ -1867,7 +2104,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L18"
   },
   {
     "codHer": "1244",
@@ -1884,7 +2123,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A9"
   },
   {
     "codHer": "1244",
@@ -1901,7 +2142,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A2"
   },
   {
     "codHer": "1244",
@@ -1918,7 +2161,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A13"
   },
   {
     "codHer": "1244",
@@ -1935,7 +2180,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1244",
@@ -1952,7 +2199,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A9"
   },
   {
     "codHer": "1244",
@@ -1969,7 +2218,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A16"
   },
   {
     "codHer": "1244",
@@ -1986,7 +2237,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A16"
   },
   {
     "codHer": "1244",
@@ -2003,7 +2256,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A18"
   },
   {
     "codHer": "1244",
@@ -2013,14 +2268,16 @@
     "repeticion": "7",
     "clave": "1244 000 001 7",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 0,
+    "cantidadUsos": 1,
     "limiteUsos": 1,
     "fechaReleaseMant": "2026-03-26 04:15",
-    "ultimaFechaUso": null,
-    "estadoContador": "OK",
+    "ultimaFechaUso": "2026-03-30 01:11",
+    "estadoContador": "ALERTA",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "B202"
   },
   {
     "codHer": "1244",
@@ -2030,14 +2287,16 @@
     "repeticion": "8",
     "clave": "1244 000 001 8",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 0,
+    "cantidadUsos": 1,
     "limiteUsos": 1,
     "fechaReleaseMant": "2026-03-25 12:35",
-    "ultimaFechaUso": null,
-    "estadoContador": "OK",
+    "ultimaFechaUso": "2026-03-30 08:11",
+    "estadoContador": "ALERTA",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "F19"
   },
   {
     "codHer": "1244",
@@ -2047,14 +2306,16 @@
     "repeticion": "9",
     "clave": "1244 000 001 9",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 0,
+    "cantidadUsos": 1,
     "limiteUsos": 1,
     "fechaReleaseMant": "2026-03-26 04:22",
-    "ultimaFechaUso": null,
-    "estadoContador": "OK",
+    "ultimaFechaUso": "2026-03-30 01:11",
+    "estadoContador": "ALERTA",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A10"
   },
   {
     "codHer": "1244",
@@ -2071,7 +2332,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "B202"
   },
   {
     "codHer": "1244",
@@ -2088,7 +2351,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "SIN UBICACION"
   },
   {
     "codHer": "1244",
@@ -2098,14 +2363,16 @@
     "repeticion": "11",
     "clave": "1244 000 002 11",
     "tipoMant": "",
-    "cantidadUsos": 0,
+    "cantidadUsos": 1,
     "limiteUsos": 1,
     "fechaReleaseMant": "2026-03-26 11:31",
-    "ultimaFechaUso": null,
-    "estadoContador": "OK",
+    "ultimaFechaUso": "2026-03-30 08:11",
+    "estadoContador": "ALERTA",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A-20"
   },
   {
     "codHer": "1244",
@@ -2122,7 +2389,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A2"
   },
   {
     "codHer": "1244",
@@ -2139,7 +2408,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "B161"
   },
   {
     "codHer": "1244",
@@ -2149,14 +2420,16 @@
     "repeticion": "4",
     "clave": "1244 000 002 4",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 1,
+    "cantidadUsos": 2,
     "limiteUsos": 1,
     "fechaReleaseMant": "2026-03-23 10:34",
-    "ultimaFechaUso": "2026-03-23 12:41",
+    "ultimaFechaUso": "2026-03-30 08:11",
     "estadoContador": "ALERTA",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A20"
   },
   {
     "codHer": "1244",
@@ -2173,7 +2446,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A18"
   },
   {
     "codHer": "1244",
@@ -2190,7 +2465,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A20"
   },
   {
     "codHer": "1244",
@@ -2200,14 +2477,16 @@
     "repeticion": "7",
     "clave": "1244 000 002 7",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 1,
+    "cantidadUsos": 2,
     "limiteUsos": 1,
     "fechaReleaseMant": "2026-03-24 08:15",
-    "ultimaFechaUso": "2026-03-24 15:31",
+    "ultimaFechaUso": "2026-03-30 01:11",
     "estadoContador": "ALERTA",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A10"
   },
   {
     "codHer": "1244",
@@ -2224,7 +2503,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "SIN UBICACION"
   },
   {
     "codHer": "1244",
@@ -2241,7 +2522,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "SIN UBICACON"
   },
   {
     "codHer": "1244",
@@ -2258,7 +2541,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A7"
   },
   {
     "codHer": "1244",
@@ -2275,7 +2560,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A9"
   },
   {
     "codHer": "1244",
@@ -2292,7 +2579,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A17"
   },
   {
     "codHer": "1244",
@@ -2309,7 +2598,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A8"
   },
   {
     "codHer": "1244",
@@ -2326,7 +2617,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A10"
   },
   {
     "codHer": "1244",
@@ -2343,7 +2636,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A20"
   },
   {
     "codHer": "1244",
@@ -2353,14 +2648,16 @@
     "repeticion": "6",
     "clave": "1244 000 011 6",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 1,
+    "cantidadUsos": 0,
     "limiteUsos": 1,
-    "fechaReleaseMant": "2026-03-25 00:46",
-    "ultimaFechaUso": "2026-03-25 03:41",
-    "estadoContador": "ALERTA",
+    "fechaReleaseMant": "2026-03-27 04:18",
+    "ultimaFechaUso": null,
+    "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A8"
   },
   {
     "codHer": "1244",
@@ -2377,7 +2674,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A18"
   },
   {
     "codHer": "1244",
@@ -2394,7 +2693,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "F556"
   },
   {
     "codHer": "1244",
@@ -2411,7 +2712,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A6"
   },
   {
     "codHer": "1244",
@@ -2428,7 +2731,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A9"
   },
   {
     "codHer": "1244",
@@ -2438,14 +2743,16 @@
     "repeticion": "2",
     "clave": "1244 000 012 2",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 1,
+    "cantidadUsos": 2,
     "limiteUsos": 1,
-    "fechaReleaseMant": "2026-03-25 00:41",
-    "ultimaFechaUso": "2026-03-25 03:41",
+    "fechaReleaseMant": "2026-03-27 04:16",
+    "ultimaFechaUso": "2026-03-30 15:41",
     "estadoContador": "ALERTA",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A17"
   },
   {
     "codHer": "1244",
@@ -2462,7 +2769,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A19"
   },
   {
     "codHer": "1244",
@@ -2479,7 +2788,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A10"
   },
   {
     "codHer": "1244",
@@ -2496,7 +2807,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A8"
   },
   {
     "codHer": "1244",
@@ -2513,7 +2826,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A15"
   },
   {
     "codHer": "1244",
@@ -2523,14 +2838,16 @@
     "repeticion": "8",
     "clave": "1244 000 012 8",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 0,
+    "cantidadUsos": 1,
     "limiteUsos": 1,
     "fechaReleaseMant": "2026-03-25 14:21",
-    "ultimaFechaUso": null,
-    "estadoContador": "OK",
+    "ultimaFechaUso": "2026-03-30 15:41",
+    "estadoContador": "ALERTA",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A5"
   },
   {
     "codHer": "1244",
@@ -2540,14 +2857,16 @@
     "repeticion": "9",
     "clave": "1244 000 012 9",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 0,
+    "cantidadUsos": 1,
     "limiteUsos": 1,
     "fechaReleaseMant": "2026-03-25 14:45",
-    "ultimaFechaUso": null,
-    "estadoContador": "OK",
+    "ultimaFechaUso": "2026-03-30 15:41",
+    "estadoContador": "ALERTA",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A7"
   },
   {
     "codHer": "1244",
@@ -2564,7 +2883,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H105"
   },
   {
     "codHer": "1244",
@@ -2581,7 +2902,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1244",
@@ -2591,14 +2914,16 @@
     "repeticion": "3",
     "clave": "1244 030 000 3",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 9,
+    "cantidadUsos": 10,
     "limiteUsos": 10,
     "fechaReleaseMant": "2025-06-18 10:38",
-    "ultimaFechaUso": "2026-03-20 20:50",
+    "ultimaFechaUso": "2026-03-27 14:50",
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1244",
@@ -2615,7 +2940,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1244",
@@ -2625,14 +2952,16 @@
     "repeticion": "1",
     "clave": "1244 092 090 1",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 0,
+    "cantidadUsos": 2,
     "limiteUsos": 25,
     "fechaReleaseMant": "2026-03-20 16:47",
-    "ultimaFechaUso": null,
+    "ultimaFechaUso": "2026-03-29 06:20",
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L3"
   },
   {
     "codHer": "1255",
@@ -2642,14 +2971,16 @@
     "repeticion": "1",
     "clave": "1255 000 000 1",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 8,
+    "cantidadUsos": 9,
     "limiteUsos": 10,
     "fechaReleaseMant": "2025-10-06 20:37",
-    "ultimaFechaUso": "2026-03-25 20:11",
+    "ultimaFechaUso": "2026-03-26 18:31",
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
-    "usosNivelAlto": 1,
-    "ultimoUsoNivel": "ALTO"
+    "usosNivelAlto": 2,
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "B10",
+    "puesto": "L-97"
   },
   {
     "codHer": "1259",
@@ -2666,7 +2997,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "J10"
   },
   {
     "codHer": "1266",
@@ -2683,7 +3016,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1266",
@@ -2700,7 +3035,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1267",
@@ -2710,14 +3047,16 @@
     "repeticion": "1",
     "clave": "1267 000 000 1",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 0,
+    "cantidadUsos": 1,
     "limiteUsos": 10,
     "fechaReleaseMant": "2026-02-06 02:01",
-    "ultimaFechaUso": null,
+    "ultimaFechaUso": "2026-03-27 22:11",
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "J59"
   },
   {
     "codHer": "1267",
@@ -2734,7 +3073,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H77"
   },
   {
     "codHer": "1273",
@@ -2744,14 +3085,16 @@
     "repeticion": "1",
     "clave": "1273 000 000 1",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 14,
+    "cantidadUsos": 16,
     "limiteUsos": 10,
     "fechaReleaseMant": "2025-02-02 02:55",
-    "ultimaFechaUso": "2026-03-22 17:44",
+    "ultimaFechaUso": "2026-03-27 10:10",
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 3,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1317",
@@ -2768,7 +3111,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H253"
   },
   {
     "codHer": "1317",
@@ -2777,15 +3122,17 @@
     "pieza": "000",
     "repeticion": "10",
     "clave": "1317 000 000 10",
-    "tipoMant": "",
-    "cantidadUsos": 1,
+    "tipoMant": "Mantenimiento Tipo 2",
+    "cantidadUsos": 0,
     "limiteUsos": 10,
-    "fechaReleaseMant": "2026-03-25 16:09",
-    "ultimaFechaUso": "2026-03-25 19:41",
+    "fechaReleaseMant": "2026-03-28 10:41",
+    "ultimaFechaUso": null,
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "HORNOS"
   },
   {
     "codHer": "1317",
@@ -2794,15 +3141,17 @@
     "pieza": "000",
     "repeticion": "2",
     "clave": "1317 000 000 2",
-    "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 6,
+    "tipoMant": "",
+    "cantidadUsos": 0,
     "limiteUsos": 10,
-    "fechaReleaseMant": "2026-03-16 12:43",
-    "ultimaFechaUso": "2026-03-25 19:41",
+    "fechaReleaseMant": "2026-03-30 09:15",
+    "ultimaFechaUso": null,
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L59"
   },
   {
     "codHer": "1317",
@@ -2812,14 +3161,16 @@
     "repeticion": "3",
     "clave": "1317 000 000 3",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 2,
+    "cantidadUsos": 0,
     "limiteUsos": 10,
-    "fechaReleaseMant": "2026-03-16 12:40",
-    "ultimaFechaUso": "2026-03-25 18:41",
+    "fechaReleaseMant": "2026-03-30 07:04",
+    "ultimaFechaUso": null,
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "M211"
   },
   {
     "codHer": "1317",
@@ -2829,14 +3180,16 @@
     "repeticion": "4",
     "clave": "1317 000 000 4",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 3,
+    "cantidadUsos": 4,
     "limiteUsos": 10,
     "fechaReleaseMant": "2025-12-13 10:39",
-    "ultimaFechaUso": "2026-03-06 08:16",
+    "ultimaFechaUso": "2026-03-29 04:11",
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "P14"
   },
   {
     "codHer": "1317",
@@ -2846,14 +3199,16 @@
     "repeticion": "5",
     "clave": "1317 000 000 5",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 3,
+    "cantidadUsos": 0,
     "limiteUsos": 10,
-    "fechaReleaseMant": "2026-03-17 12:24",
-    "ultimaFechaUso": "2026-03-25 21:51",
+    "fechaReleaseMant": "2026-03-30 09:21",
+    "ultimaFechaUso": null,
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L87"
   },
   {
     "codHer": "1317",
@@ -2863,14 +3218,16 @@
     "repeticion": "6",
     "clave": "1317 000 000 6",
     "tipoMant": "",
-    "cantidadUsos": 2,
+    "cantidadUsos": 0,
     "limiteUsos": 10,
-    "fechaReleaseMant": "2026-03-05 18:59",
-    "ultimaFechaUso": "2026-03-19 05:51",
+    "fechaReleaseMant": "2026-03-28 16:18",
+    "ultimaFechaUso": null,
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "HORNOS"
   },
   {
     "codHer": "1317",
@@ -2880,14 +3237,16 @@
     "repeticion": "7",
     "clave": "1317 000 000 7",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 2,
+    "cantidadUsos": 0,
     "limiteUsos": 10,
-    "fechaReleaseMant": "2026-03-04 16:18",
-    "ultimaFechaUso": "2026-03-13 14:11",
-    "estadoContador": "ALERTA",
-    "alertaNivelAlto": true,
-    "usosNivelAlto": 1,
-    "ultimoUsoNivel": "BAJO"
+    "fechaReleaseMant": "2026-03-28 15:54",
+    "ultimaFechaUso": null,
+    "estadoContador": "OK",
+    "alertaNivelAlto": false,
+    "usosNivelAlto": 0,
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "HORNOS"
   },
   {
     "codHer": "1317",
@@ -2897,14 +3256,16 @@
     "repeticion": "8",
     "clave": "1317 000 000 8",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 2,
+    "cantidadUsos": 1,
     "limiteUsos": 10,
-    "fechaReleaseMant": "2026-02-26 17:11",
-    "ultimaFechaUso": "2026-03-05 19:31",
-    "estadoContador": "ALERTA",
-    "alertaNivelAlto": true,
-    "usosNivelAlto": 1,
-    "ultimoUsoNivel": "BAJO"
+    "fechaReleaseMant": "2026-03-29 04:41",
+    "ultimaFechaUso": "2026-03-29 07:41",
+    "estadoContador": "OK",
+    "alertaNivelAlto": false,
+    "usosNivelAlto": 0,
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "HORNOS"
   },
   {
     "codHer": "1317",
@@ -2916,12 +3277,14 @@
     "tipoMant": "Mantenimiento Tipo 2",
     "cantidadUsos": 0,
     "limiteUsos": 10,
-    "fechaReleaseMant": "2026-03-25 17:45",
+    "fechaReleaseMant": "2026-03-30 10:40",
     "ultimaFechaUso": null,
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "HORNOS"
   },
   {
     "codHer": "1317",
@@ -2938,7 +3301,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A155"
   },
   {
     "codHer": "1317",
@@ -2955,7 +3320,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "B219"
   },
   {
     "codHer": "1317",
@@ -2972,7 +3339,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "B224"
   },
   {
     "codHer": "1324",
@@ -2989,7 +3358,9 @@
     "estadoContador": "PRECAUCION",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L32"
   },
   {
     "codHer": "1324",
@@ -3006,7 +3377,9 @@
     "estadoContador": "PRECAUCION",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H104"
   },
   {
     "codHer": "1331",
@@ -3023,7 +3396,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "W123"
   },
   {
     "codHer": "1331",
@@ -3040,7 +3415,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "MEZANINE",
+    "puesto": "SIN UBICACION "
   },
   {
     "codHer": "1335",
@@ -3057,7 +3434,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "M303"
   },
   {
     "codHer": "1348",
@@ -3074,7 +3453,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "N16"
   },
   {
     "codHer": "1383",
@@ -3091,7 +3472,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H259"
   },
   {
     "codHer": "1383",
@@ -3101,14 +3484,16 @@
     "repeticion": "1",
     "clave": "1383 000 009 1",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 2,
+    "cantidadUsos": 3,
     "limiteUsos": 10,
     "fechaReleaseMant": "2026-03-15 01:46",
-    "ultimaFechaUso": "2026-03-24 12:50",
+    "ultimaFechaUso": "2026-03-27 00:11",
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1406",
@@ -3125,7 +3510,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1406",
@@ -3142,7 +3529,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1406",
@@ -3159,7 +3548,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "P84"
   },
   {
     "codHer": "1413",
@@ -3176,7 +3567,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "N30"
   },
   {
     "codHer": "1413",
@@ -3193,7 +3586,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "M333"
   },
   {
     "codHer": "1413",
@@ -3210,7 +3605,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "F389"
   },
   {
     "codHer": "1413",
@@ -3227,7 +3624,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "F190"
   },
   {
     "codHer": "1473",
@@ -3237,14 +3636,16 @@
     "repeticion": "1",
     "clave": "1473 000 009 1",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 3,
+    "cantidadUsos": 4,
     "limiteUsos": 10,
     "fechaReleaseMant": "2024-10-03 10:12",
-    "ultimaFechaUso": "2026-03-12 18:11",
+    "ultimaFechaUso": "2026-03-27 00:20",
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H60"
   },
   {
     "codHer": "1477",
@@ -3254,14 +3655,16 @@
     "repeticion": "1",
     "clave": "1477 000 000 1",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 0,
+    "cantidadUsos": 1,
     "limiteUsos": 10,
     "fechaReleaseMant": "2026-03-25 04:09",
-    "ultimaFechaUso": null,
+    "ultimaFechaUso": "2026-03-27 04:10",
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1477",
@@ -3278,7 +3681,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "N4"
   },
   {
     "codHer": "1477",
@@ -3290,12 +3695,14 @@
     "tipoMant": "",
     "cantidadUsos": 0,
     "limiteUsos": 10,
-    "fechaReleaseMant": "2026-03-25 11:25",
+    "fechaReleaseMant": "2026-03-28 15:43",
     "ultimaFechaUso": null,
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "P126"
   },
   {
     "codHer": "1477",
@@ -3305,14 +3712,16 @@
     "repeticion": "4",
     "clave": "1477 000 000 4",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 1,
+    "cantidadUsos": 0,
     "limiteUsos": 10,
-    "fechaReleaseMant": "2026-03-25 00:48",
-    "ultimaFechaUso": "2026-03-25 04:10",
+    "fechaReleaseMant": "2026-03-28 10:50",
+    "ultimaFechaUso": null,
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": null
   },
   {
     "codHer": "1477",
@@ -3329,7 +3738,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": ""
   },
   {
     "codHer": "1477",
@@ -3346,7 +3757,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": null
   },
   {
     "codHer": "1477",
@@ -3363,7 +3776,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": ""
   },
   {
     "codHer": "1477",
@@ -3372,15 +3787,17 @@
     "pieza": "000",
     "repeticion": "8",
     "clave": "1477 000 000 8",
-    "tipoMant": "",
+    "tipoMant": "Mantenimiento Tipo 2",
     "cantidadUsos": 1,
     "limiteUsos": 10,
-    "fechaReleaseMant": "2026-03-24 17:54",
-    "ultimaFechaUso": "2026-03-24 21:30",
+    "fechaReleaseMant": "2026-03-28 14:24",
+    "ultimaFechaUso": "2026-03-28 20:10",
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": ""
   },
   {
     "codHer": "1477",
@@ -3389,15 +3806,17 @@
     "pieza": "000",
     "repeticion": "9",
     "clave": "1477 000 000 9",
-    "tipoMant": "Mantenimiento Tipo 2",
+    "tipoMant": "",
     "cantidadUsos": 0,
     "limiteUsos": 10,
-    "fechaReleaseMant": "2026-03-24 10:18",
+    "fechaReleaseMant": "2026-03-28 08:06",
     "ultimaFechaUso": null,
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": null
   },
   {
     "codHer": "1477",
@@ -3414,7 +3833,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "J4"
   },
   {
     "codHer": "1477",
@@ -3431,7 +3852,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1477",
@@ -3448,7 +3871,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A170"
   },
   {
     "codHer": "1477",
@@ -3465,7 +3890,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A170"
   },
   {
     "codHer": "1487",
@@ -3482,7 +3909,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MATRICERIA",
+    "puesto": "SIN UBICACION "
   },
   {
     "codHer": "1490",
@@ -3499,7 +3928,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "K12"
   },
   {
     "codHer": "1495",
@@ -3516,7 +3947,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "M268"
   },
   {
     "codHer": "1507",
@@ -3533,7 +3966,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 2,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "B10",
+    "puesto": "SIN UBICACION "
   },
   {
     "codHer": "1507",
@@ -3550,7 +3985,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 3,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "HORNOS",
+    "puesto": "SIN UBICACION "
   },
   {
     "codHer": "1507",
@@ -3567,7 +4004,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 2,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "B10",
+    "puesto": "SIN UBICACION "
   },
   {
     "codHer": "1507",
@@ -3576,15 +4015,17 @@
     "pieza": "009",
     "repeticion": "1",
     "clave": "1507 014 009 1",
-    "tipoMant": "Mantenimiento Tipo 3",
+    "tipoMant": "Mantenimiento Tipo 2",
     "cantidadUsos": 0,
     "limiteUsos": 10,
-    "fechaReleaseMant": "2026-02-07 03:54",
+    "fechaReleaseMant": "2026-03-30 12:43",
     "ultimaFechaUso": null,
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1507",
@@ -3601,7 +4042,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MATRICERIA",
+    "puesto": "SIN UBICACION "
   },
   {
     "codHer": "1507",
@@ -3611,14 +4054,16 @@
     "repeticion": "2",
     "clave": "1507 902 000 2",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 1,
+    "cantidadUsos": 0,
     "limiteUsos": 10,
-    "fechaReleaseMant": "2026-02-04 16:41",
-    "ultimaFechaUso": "2026-03-17 18:10",
-    "estadoContador": "ALERTA",
-    "alertaNivelAlto": true,
-    "usosNivelAlto": 1,
-    "ultimoUsoNivel": "ALTO"
+    "fechaReleaseMant": "2026-03-28 11:01",
+    "ultimaFechaUso": null,
+    "estadoContador": "OK",
+    "alertaNivelAlto": false,
+    "usosNivelAlto": 0,
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MATRICERIA",
+    "puesto": "SIN UBICACION "
   },
   {
     "codHer": "1507",
@@ -3630,12 +4075,14 @@
     "tipoMant": "Mantenimiento Tipo 2",
     "cantidadUsos": 0,
     "limiteUsos": 10,
-    "fechaReleaseMant": "2026-03-25 16:43",
+    "fechaReleaseMant": "2026-03-28 10:21",
     "ultimaFechaUso": null,
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L35"
   },
   {
     "codHer": "1507",
@@ -3652,7 +4099,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1507",
@@ -3661,15 +4110,17 @@
     "pieza": "000",
     "repeticion": "5",
     "clave": "1507 902 000 5",
-    "tipoMant": "",
+    "tipoMant": "Mantenimiento Tipo 2",
     "cantidadUsos": 0,
     "limiteUsos": 10,
-    "fechaReleaseMant": "2026-03-25 17:37",
+    "fechaReleaseMant": "2026-03-29 03:59",
     "ultimaFechaUso": null,
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "P8"
   },
   {
     "codHer": "1509",
@@ -3679,14 +4130,16 @@
     "repeticion": "1",
     "clave": "1509 000 000 1",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 9,
+    "cantidadUsos": 10,
     "limiteUsos": 10,
     "fechaReleaseMant": "2025-08-20 09:19",
-    "ultimaFechaUso": "2026-03-25 15:10",
+    "ultimaFechaUso": "2026-03-28 04:51",
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "J5"
   },
   {
     "codHer": "1510",
@@ -3703,7 +4156,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "J58"
   },
   {
     "codHer": "1514",
@@ -3720,7 +4175,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1514",
@@ -3730,14 +4187,16 @@
     "repeticion": "2",
     "clave": "1514 000 009 2",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 22,
+    "cantidadUsos": 26,
     "limiteUsos": 10,
     "fechaReleaseMant": "2025-12-04 10:15",
-    "ultimaFechaUso": "2026-02-24 04:16",
+    "ultimaFechaUso": "2026-03-29 21:51",
     "estadoContador": "ALERTA",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "J21"
   },
   {
     "codHer": "1516",
@@ -3754,7 +4213,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "J25"
   },
   {
     "codHer": "1532",
@@ -3764,14 +4225,16 @@
     "repeticion": "1",
     "clave": "1532 000 008 1",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 6,
+    "cantidadUsos": 7,
     "limiteUsos": 25,
     "fechaReleaseMant": "2025-12-18 04:22",
-    "ultimaFechaUso": "2026-03-18 01:11",
+    "ultimaFechaUso": "2026-03-30 06:31",
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "B179"
   },
   {
     "codHer": "1538",
@@ -3788,7 +4251,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "P81"
   },
   {
     "codHer": "1539",
@@ -3805,7 +4270,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "J57"
   },
   {
     "codHer": "1546",
@@ -3815,14 +4282,16 @@
     "repeticion": "1",
     "clave": "1546 000 009 1",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 1,
+    "cantidadUsos": 2,
     "limiteUsos": 10,
     "fechaReleaseMant": "2025-02-03 15:12",
-    "ultimaFechaUso": "2026-03-21 15:41",
+    "ultimaFechaUso": "2026-03-27 18:51",
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1550",
@@ -3839,7 +4308,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "P179"
   },
   {
     "codHer": "1550",
@@ -3849,14 +4320,16 @@
     "repeticion": "1",
     "clave": "1550 000 009 1",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 2,
+    "cantidadUsos": 3,
     "limiteUsos": 10,
     "fechaReleaseMant": "2025-10-21 19:41",
-    "ultimaFechaUso": "2026-03-18 13:51",
+    "ultimaFechaUso": "2026-03-28 09:51",
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H192"
   },
   {
     "codHer": "1553",
@@ -3873,7 +4346,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "B10",
+    "puesto": "SIN UBICACION "
   },
   {
     "codHer": "1553",
@@ -3890,7 +4365,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "B10",
+    "puesto": "SIN UBICACION "
   },
   {
     "codHer": "1553",
@@ -3907,7 +4384,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "HORNOS",
+    "puesto": "SIN UBICACION "
   },
   {
     "codHer": "1553",
@@ -3924,7 +4403,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "HORNOS",
+    "puesto": "sin ubicacion "
   },
   {
     "codHer": "1564",
@@ -3941,7 +4422,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "W3"
   },
   {
     "codHer": "1567",
@@ -3958,7 +4441,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H80"
   },
   {
     "codHer": "1567",
@@ -3975,7 +4460,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "SIN UBICACION "
   },
   {
     "codHer": "1567",
@@ -3992,7 +4479,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "HORNOS",
+    "puesto": "HORNOS"
   },
   {
     "codHer": "1567",
@@ -4009,7 +4498,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 2,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "HORNOS",
+    "puesto": "L86"
   },
   {
     "codHer": "1567",
@@ -4026,7 +4517,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L113"
   },
   {
     "codHer": "1567",
@@ -4043,7 +4536,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L116"
   },
   {
     "codHer": "1567",
@@ -4060,7 +4555,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "HORNOS",
+    "puesto": "L56"
   },
   {
     "codHer": "1567",
@@ -4077,7 +4574,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 2,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L113"
   },
   {
     "codHer": "1567",
@@ -4094,7 +4593,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "MEZANINE",
+    "puesto": "N46"
   },
   {
     "codHer": "1567",
@@ -4111,7 +4612,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 2,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "HORNOS",
+    "puesto": "L46"
   },
   {
     "codHer": "1567",
@@ -4121,14 +4624,16 @@
     "repeticion": "9",
     "clave": "1567 000 000 9",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 1,
+    "cantidadUsos": 2,
     "limiteUsos": 10,
     "fechaReleaseMant": "2026-02-12 00:53",
-    "ultimaFechaUso": "2026-02-13 19:02",
+    "ultimaFechaUso": "2026-03-28 04:51",
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L96"
   },
   {
     "codHer": "1567",
@@ -4145,7 +4650,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L67"
   },
   {
     "codHer": "1567",
@@ -4162,7 +4669,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1567",
@@ -4179,7 +4688,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "N18"
   },
   {
     "codHer": "1567",
@@ -4196,7 +4707,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "B10",
+    "puesto": "hornos"
   },
   {
     "codHer": "1567",
@@ -4213,7 +4726,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 2,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "B10",
+    "puesto": "hornos"
   },
   {
     "codHer": "1567",
@@ -4230,7 +4745,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "hornos"
   },
   {
     "codHer": "1569",
@@ -4247,7 +4764,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1569",
@@ -4257,14 +4776,16 @@
     "repeticion": "1",
     "clave": "1569 000 009 1",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 1,
+    "cantidadUsos": 2,
     "limiteUsos": 10,
     "fechaReleaseMant": "2024-09-05 17:09",
-    "ultimaFechaUso": "2025-09-27 16:15",
+    "ultimaFechaUso": "2026-03-29 14:11",
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H144"
   },
   {
     "codHer": "1569",
@@ -4281,7 +4802,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L82"
   },
   {
     "codHer": "1574",
@@ -4298,7 +4821,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1574",
@@ -4308,14 +4833,16 @@
     "repeticion": "2",
     "clave": "1574 000 000 2",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 1,
+    "cantidadUsos": 2,
     "limiteUsos": 10,
     "fechaReleaseMant": "2026-03-18 07:51",
-    "ultimaFechaUso": "2026-03-19 08:11",
+    "ultimaFechaUso": "2026-03-27 19:31",
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
-    "usosNivelAlto": 1,
-    "ultimoUsoNivel": "ALTO"
+    "usosNivelAlto": 2,
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "HORNOS",
+    "puesto": "J26"
   },
   {
     "codHer": "1574",
@@ -4332,7 +4859,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "MEZANINE",
+    "puesto": "HORNOS"
   },
   {
     "codHer": "1574",
@@ -4349,7 +4878,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "HORNOS"
   },
   {
     "codHer": "1574",
@@ -4366,7 +4897,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "M309"
   },
   {
     "codHer": "1574",
@@ -4383,7 +4916,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1576",
@@ -4400,7 +4935,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "W1"
   },
   {
     "codHer": "1577",
@@ -4417,7 +4954,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1583",
@@ -4434,7 +4973,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1583",
@@ -4451,7 +4992,9 @@
     "estadoContador": "PRECAUCION",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "SIN UBICACION"
   },
   {
     "codHer": "1585",
@@ -4468,7 +5011,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "M273"
   },
   {
     "codHer": "1585",
@@ -4485,7 +5030,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "W24"
   },
   {
     "codHer": "1593",
@@ -4502,7 +5049,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H152"
   },
   {
     "codHer": "1598",
@@ -4512,14 +5061,16 @@
     "repeticion": "1",
     "clave": "1598 000 009 1",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 7,
+    "cantidadUsos": 0,
     "limiteUsos": 10,
-    "fechaReleaseMant": "2025-12-19 04:17",
-    "ultimaFechaUso": "2026-03-10 17:15",
+    "fechaReleaseMant": "2026-03-29 09:35",
+    "ultimaFechaUso": null,
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "J25"
   },
   {
     "codHer": "1598",
@@ -4536,7 +5087,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1598",
@@ -4553,7 +5106,9 @@
     "estadoContador": "PRECAUCION",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L4"
   },
   {
     "codHer": "1598",
@@ -4563,14 +5118,16 @@
     "repeticion": "5",
     "clave": "1598 000 009 5",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 7,
+    "cantidadUsos": 8,
     "limiteUsos": 10,
     "fechaReleaseMant": "2025-12-03 23:35",
-    "ultimaFechaUso": "2026-02-17 11:45",
-    "estadoContador": "OK",
+    "ultimaFechaUso": "2026-03-28 16:20",
+    "estadoContador": "PRECAUCION",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H138"
   },
   {
     "codHer": "1602",
@@ -4587,7 +5144,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "SIN UBICACION "
   },
   {
     "codHer": "1602",
@@ -4604,7 +5163,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "SIN UBICACION "
   },
   {
     "codHer": "1604",
@@ -4621,7 +5182,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "P136"
   },
   {
     "codHer": "1605",
@@ -4638,7 +5201,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "P133"
   },
   {
     "codHer": "1605",
@@ -4655,7 +5220,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "K10"
   },
   {
     "codHer": "1621",
@@ -4672,7 +5239,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "F191"
   },
   {
     "codHer": "1621",
@@ -4689,7 +5258,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "F361"
   },
   {
     "codHer": "1621",
@@ -4706,7 +5277,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "PARQUEADERO",
+    "puesto": "F-361"
   },
   {
     "codHer": "1621",
@@ -4723,7 +5296,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "F327"
   },
   {
     "codHer": "1628",
@@ -4740,7 +5315,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "P72"
   },
   {
     "codHer": "1628",
@@ -4757,7 +5334,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1633",
@@ -4767,14 +5346,16 @@
     "repeticion": "1",
     "clave": "1633 000 000 1",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 6,
+    "cantidadUsos": 7,
     "limiteUsos": 10,
     "fechaReleaseMant": "2025-12-02 07:33",
-    "ultimaFechaUso": "2026-03-24 22:31",
+    "ultimaFechaUso": "2026-03-27 14:50",
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 2,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "N11"
   },
   {
     "codHer": "1635",
@@ -4791,7 +5372,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "W106"
   },
   {
     "codHer": "1635",
@@ -4808,7 +5391,9 @@
     "estadoContador": "PRECAUCION",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "P174"
   },
   {
     "codHer": "1637",
@@ -4818,14 +5403,16 @@
     "repeticion": "1",
     "clave": "1637 000 090 1",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 4,
+    "cantidadUsos": 6,
     "limiteUsos": 25,
     "fechaReleaseMant": "2025-11-18 11:57",
-    "ultimaFechaUso": "2026-03-25 11:41",
+    "ultimaFechaUso": "2026-03-28 04:11",
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "M305"
   },
   {
     "codHer": "1650",
@@ -4842,7 +5429,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "N11"
   },
   {
     "codHer": "1651",
@@ -4859,7 +5448,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "W71"
   },
   {
     "codHer": "1656",
@@ -4869,14 +5460,16 @@
     "repeticion": "1",
     "clave": "1656 000 000 1",
     "tipoMant": "",
-    "cantidadUsos": 18,
+    "cantidadUsos": 21,
     "limiteUsos": 10,
     "fechaReleaseMant": "2025-07-30 11:26",
-    "ultimaFechaUso": "2026-03-26 00:11",
+    "ultimaFechaUso": "2026-03-29 12:21",
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "P17"
   },
   {
     "codHer": "1656",
@@ -4893,7 +5486,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "J16"
   },
   {
     "codHer": "1656",
@@ -4910,7 +5505,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1656",
@@ -4920,14 +5517,16 @@
     "repeticion": "1",
     "clave": "1656 012 009 1",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 12,
+    "cantidadUsos": 15,
     "limiteUsos": 10,
     "fechaReleaseMant": "2025-10-22 11:43",
-    "ultimaFechaUso": "2026-03-26 02:10",
+    "ultimaFechaUso": "2026-03-29 00:10",
     "estadoContador": "ALERTA",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "J46"
   },
   {
     "codHer": "1657",
@@ -4944,7 +5543,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "W1"
   },
   {
     "codHer": "1661",
@@ -4961,7 +5562,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "P145"
   },
   {
     "codHer": "1662",
@@ -4978,7 +5581,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "M314"
   },
   {
     "codHer": "1662",
@@ -4995,7 +5600,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "F386"
   },
   {
     "codHer": "1662",
@@ -5012,7 +5619,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "F373"
   },
   {
     "codHer": "1662",
@@ -5029,7 +5638,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "P145"
   },
   {
     "codHer": "1662",
@@ -5046,7 +5657,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "F269"
   },
   {
     "codHer": "1662",
@@ -5063,7 +5676,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "F269"
   },
   {
     "codHer": "1662",
@@ -5072,15 +5687,17 @@
     "pieza": "003",
     "repeticion": "1",
     "clave": "1662 005 003 1",
-    "tipoMant": "Mantenimiento Tipo 2",
+    "tipoMant": "",
     "cantidadUsos": 1,
     "limiteUsos": 25,
-    "fechaReleaseMant": "2025-11-04 12:30",
-    "ultimaFechaUso": "2026-02-25 17:45",
+    "fechaReleaseMant": "2026-03-27 12:44",
+    "ultimaFechaUso": "2026-03-27 15:10",
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "B10",
+    "puesto": "F182"
   },
   {
     "codHer": "1662",
@@ -5089,15 +5706,17 @@
     "pieza": "004",
     "repeticion": "1",
     "clave": "1662 005 004 1",
-    "tipoMant": "Mantenimiento Tipo 2",
+    "tipoMant": "",
     "cantidadUsos": 1,
     "limiteUsos": 25,
-    "fechaReleaseMant": "2025-12-06 10:07",
-    "ultimaFechaUso": "2026-02-25 17:45",
+    "fechaReleaseMant": "2026-03-27 12:53",
+    "ultimaFechaUso": "2026-03-27 15:10",
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "B10",
+    "puesto": "F182"
   },
   {
     "codHer": "1666",
@@ -5114,7 +5733,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "N3"
   },
   {
     "codHer": "1666",
@@ -5131,7 +5752,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "F179"
   },
   {
     "codHer": "1666",
@@ -5148,7 +5771,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "F179"
   },
   {
     "codHer": "1678",
@@ -5165,7 +5790,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "J10"
   },
   {
     "codHer": "1680",
@@ -5182,7 +5809,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "K15"
   },
   {
     "codHer": "1706",
@@ -5199,7 +5828,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "B2",
+    "puesto": "W2"
   },
   {
     "codHer": "1706",
@@ -5216,7 +5847,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B15",
+    "puesto": "F617"
   },
   {
     "codHer": "1706",
@@ -5233,7 +5866,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "B15",
+    "puesto": "F617"
   },
   {
     "codHer": "1706",
@@ -5250,7 +5885,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A171"
   },
   {
     "codHer": "1706",
@@ -5267,7 +5904,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "A171"
   },
   {
     "codHer": "1706",
@@ -5284,7 +5923,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "F279"
   },
   {
     "codHer": "1706",
@@ -5301,7 +5942,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1706",
@@ -5318,7 +5961,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "F259"
   },
   {
     "codHer": "1706",
@@ -5335,7 +5980,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1706",
@@ -5352,7 +5999,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "B10",
+    "puesto": "F193"
   },
   {
     "codHer": "1706",
@@ -5369,7 +6018,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": true,
     "usosNivelAlto": 1,
-    "ultimoUsoNivel": "ALTO"
+    "ultimoUsoNivel": "ALTO",
+    "ubicacion": "B10",
+    "puesto": "F193"
   },
   {
     "codHer": "1708",
@@ -5386,7 +6037,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1708",
@@ -5403,7 +6056,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "F220"
   },
   {
     "codHer": "1708",
@@ -5420,7 +6075,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "J64"
   },
   {
     "codHer": "1715",
@@ -5437,7 +6094,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "P80"
   },
   {
     "codHer": "1715",
@@ -5454,7 +6113,9 @@
     "estadoContador": "PRECAUCION",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MATRICERIA",
+    "puesto": "SIN UBICACION"
   },
   {
     "codHer": "1715",
@@ -5471,7 +6132,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "SIN UBICACION"
   },
   {
     "codHer": "1715",
@@ -5488,7 +6151,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "SIN UBICACION"
   },
   {
     "codHer": "1715",
@@ -5505,7 +6170,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "W63"
   },
   {
     "codHer": "1715",
@@ -5522,7 +6189,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1715",
@@ -5539,7 +6208,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "SIN UBICACION"
   },
   {
     "codHer": "1715",
@@ -5556,7 +6227,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "SIN UBICACION"
   },
   {
     "codHer": "1724",
@@ -5573,7 +6246,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "F26"
   },
   {
     "codHer": "1724",
@@ -5590,7 +6265,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "F26"
   },
   {
     "codHer": "1724",
@@ -5607,7 +6284,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "F4"
   },
   {
     "codHer": "1724",
@@ -5624,7 +6303,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "F4"
   },
   {
     "codHer": "1726",
@@ -5641,7 +6322,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "N19"
   },
   {
     "codHer": "1726",
@@ -5658,7 +6341,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "B162"
   },
   {
     "codHer": "1726",
@@ -5675,7 +6360,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "B162"
   },
   {
     "codHer": "1726",
@@ -5692,7 +6379,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "B174"
   },
   {
     "codHer": "1726",
@@ -5709,7 +6398,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "B174"
   },
   {
     "codHer": "1726",
@@ -5726,7 +6417,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "J63"
   },
   {
     "codHer": "1732",
@@ -5743,7 +6436,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "W17"
   },
   {
     "codHer": "1734",
@@ -5760,7 +6455,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "W1"
   },
   {
     "codHer": "1735",
@@ -5777,7 +6474,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "P158"
   },
   {
     "codHer": "1735",
@@ -5794,7 +6493,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "F261"
   },
   {
     "codHer": "1737",
@@ -5811,7 +6512,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "F401"
   },
   {
     "codHer": "1748",
@@ -5828,7 +6531,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "W64"
   },
   {
     "codHer": "1770",
@@ -5845,7 +6550,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "P140"
   },
   {
     "codHer": "1771",
@@ -5862,7 +6569,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B15",
+    "puesto": "F44"
   },
   {
     "codHer": "1771",
@@ -5879,7 +6588,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B15",
+    "puesto": "F44"
   },
   {
     "codHer": "1771",
@@ -5896,7 +6607,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "W18"
   },
   {
     "codHer": "1772",
@@ -5913,7 +6626,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "J66"
   },
   {
     "codHer": "1775",
@@ -5930,7 +6645,9 @@
     "estadoContador": "PRECAUCION",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "P6"
   },
   {
     "codHer": "1775",
@@ -5947,7 +6664,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "F141"
   },
   {
     "codHer": "1775",
@@ -5964,7 +6683,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "F141"
   },
   {
     "codHer": "1775",
@@ -5981,7 +6702,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "F189"
   },
   {
     "codHer": "1775",
@@ -5998,7 +6721,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "F189"
   },
   {
     "codHer": "1775",
@@ -6015,7 +6740,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "W49"
   },
   {
     "codHer": "1778",
@@ -6032,7 +6759,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B15",
+    "puesto": "F62"
   },
   {
     "codHer": "1778",
@@ -6049,7 +6778,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B15",
+    "puesto": "F62"
   },
   {
     "codHer": "1782",
@@ -6059,14 +6790,16 @@
     "repeticion": "1",
     "clave": "1782 000 000 1",
     "tipoMant": "Fabricacion Molde",
-    "cantidadUsos": 2,
+    "cantidadUsos": 3,
     "limiteUsos": 10,
     "fechaReleaseMant": "2025-05-22 07:28",
-    "ultimaFechaUso": "2026-03-13 23:31",
+    "ultimaFechaUso": "2026-03-26 23:51",
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "W124"
   },
   {
     "codHer": "1782",
@@ -6083,7 +6816,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "W6"
   },
   {
     "codHer": "1784",
@@ -6100,7 +6835,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "1785",
@@ -6117,7 +6854,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "W"
   },
   {
     "codHer": "1786",
@@ -6127,14 +6866,16 @@
     "repeticion": "1",
     "clave": "1786 000 009 1",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 21,
+    "cantidadUsos": 23,
     "limiteUsos": 10,
     "fechaReleaseMant": "2025-06-04 12:39",
-    "ultimaFechaUso": "2026-03-26 00:41",
+    "ultimaFechaUso": "2026-03-27 16:40",
     "estadoContador": "ALERTA",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "J68"
   },
   {
     "codHer": "1787",
@@ -6151,7 +6892,9 @@
     "estadoContador": "ALERTA",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H298"
   },
   {
     "codHer": "1805",
@@ -6168,7 +6911,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "P42"
   },
   {
     "codHer": "1808",
@@ -6185,7 +6930,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "SIN UBICACION"
   },
   {
     "codHer": "1808",
@@ -6202,7 +6949,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "SIN UBICACION"
   },
   {
     "codHer": "1812",
@@ -6219,7 +6968,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "F16"
   },
   {
     "codHer": "1812",
@@ -6236,7 +6987,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "sin ubicacion "
   },
   {
     "codHer": "1812",
@@ -6253,7 +7006,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "sin ubicacion "
   },
   {
     "codHer": "1812",
@@ -6270,7 +7025,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "SIN UBICACION"
   },
   {
     "codHer": "1812",
@@ -6287,7 +7044,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "SIN UBICACION"
   },
   {
     "codHer": "1812",
@@ -6304,7 +7063,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "SIN UBICACION"
   },
   {
     "codHer": "1814",
@@ -6321,7 +7082,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "N41"
   },
   {
     "codHer": "1829",
@@ -6338,7 +7101,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "SIN UBICACION"
   },
   {
     "codHer": "1835",
@@ -6355,7 +7120,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "SIN UBICACION "
   },
   {
     "codHer": "1835",
@@ -6372,7 +7139,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "SIN UBICACION "
   },
   {
     "codHer": "1835",
@@ -6389,7 +7158,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "SIN UBICACION "
   },
   {
     "codHer": "1835",
@@ -6406,7 +7177,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "SIN UBICACION "
   },
   {
     "codHer": "1835",
@@ -6423,7 +7196,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "SIN UBICACION "
   },
   {
     "codHer": "1841",
@@ -6440,7 +7215,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "SIN UBICACION "
   },
   {
     "codHer": "1841",
@@ -6457,7 +7234,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "SIN UBICACON "
   },
   {
     "codHer": "1841",
@@ -6474,7 +7253,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "SIN UBICACION "
   },
   {
     "codHer": "1848",
@@ -6491,7 +7272,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": null
   },
   {
     "codHer": "1848",
@@ -6508,7 +7291,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": ""
   },
   {
     "codHer": "1848",
@@ -6525,7 +7310,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": null
   },
   {
     "codHer": "1848",
@@ -6535,14 +7322,16 @@
     "repeticion": "1",
     "clave": "1848 000 008 1",
     "tipoMant": "Mantenimiento Tipo 2",
-    "cantidadUsos": 1,
+    "cantidadUsos": 2,
     "limiteUsos": 25,
     "fechaReleaseMant": "2026-03-18 12:15",
-    "ultimaFechaUso": "2026-03-26 03:11",
+    "ultimaFechaUso": "2026-03-28 07:51",
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": ""
   },
   {
     "codHer": "224",
@@ -6559,7 +7348,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "423",
@@ -6576,7 +7367,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "P97"
   },
   {
     "codHer": "454",
@@ -6593,7 +7386,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "P74"
   },
   {
     "codHer": "454",
@@ -6610,7 +7405,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "P85"
   },
   {
     "codHer": "483",
@@ -6627,7 +7424,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L60"
   },
   {
     "codHer": "514",
@@ -6644,7 +7443,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "J56"
   },
   {
     "codHer": "516",
@@ -6661,7 +7462,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "W70"
   },
   {
     "codHer": "516",
@@ -6678,7 +7481,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H301"
   },
   {
     "codHer": "516",
@@ -6695,7 +7500,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "516",
@@ -6712,7 +7519,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "516",
@@ -6729,7 +7538,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "W25"
   },
   {
     "codHer": "599",
@@ -6746,7 +7557,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "K13"
   },
   {
     "codHer": "606",
@@ -6758,12 +7571,14 @@
     "tipoMant": "Mantenimiento Tipo 2",
     "cantidadUsos": 0,
     "limiteUsos": 10,
-    "fechaReleaseMant": "2025-04-14 07:03",
+    "fechaReleaseMant": "2026-03-28 04:04",
     "ultimaFechaUso": null,
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "J50"
   },
   {
     "codHer": "606",
@@ -6775,12 +7590,14 @@
     "tipoMant": "Mantenimiento Tipo 2",
     "cantidadUsos": 0,
     "limiteUsos": 10,
-    "fechaReleaseMant": "2026-03-24 19:27",
+    "fechaReleaseMant": "2026-03-28 03:56",
     "ultimaFechaUso": null,
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L90"
   },
   {
     "codHer": "606",
@@ -6792,12 +7609,14 @@
     "tipoMant": "Mantenimiento Tipo 2",
     "cantidadUsos": 0,
     "limiteUsos": 10,
-    "fechaReleaseMant": "2026-02-07 04:48",
+    "fechaReleaseMant": "2026-03-29 04:43",
     "ultimaFechaUso": null,
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L102"
   },
   {
     "codHer": "606",
@@ -6809,12 +7628,14 @@
     "tipoMant": "Mantenimiento Tipo 2",
     "cantidadUsos": 0,
     "limiteUsos": 10,
-    "fechaReleaseMant": "2026-03-25 03:49",
+    "fechaReleaseMant": "2026-03-29 10:11",
     "ultimaFechaUso": null,
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L78"
   },
   {
     "codHer": "606",
@@ -6831,7 +7652,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L115"
   },
   {
     "codHer": "606",
@@ -6848,7 +7671,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L111"
   },
   {
     "codHer": "606",
@@ -6857,15 +7682,17 @@
     "pieza": "000",
     "repeticion": "7",
     "clave": "606 000 000 7",
-    "tipoMant": "Mantenimiento Tipo 2",
+    "tipoMant": "",
     "cantidadUsos": 0,
     "limiteUsos": 10,
-    "fechaReleaseMant": "2026-03-25 04:05",
+    "fechaReleaseMant": "2026-03-29 10:50",
     "ultimaFechaUso": null,
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "P99"
   },
   {
     "codHer": "606",
@@ -6877,12 +7704,14 @@
     "tipoMant": "Mantenimiento Tipo 2",
     "cantidadUsos": 0,
     "limiteUsos": 10,
-    "fechaReleaseMant": "2026-03-24 18:07",
+    "fechaReleaseMant": "2026-03-28 03:58",
     "ultimaFechaUso": null,
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L70"
   },
   {
     "codHer": "606",
@@ -6894,12 +7723,14 @@
     "tipoMant": "Mantenimiento Tipo 2",
     "cantidadUsos": 0,
     "limiteUsos": 10,
-    "fechaReleaseMant": "2025-08-04 19:40",
+    "fechaReleaseMant": "2026-03-27 12:56",
     "ultimaFechaUso": null,
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "W323"
   },
   {
     "codHer": "606",
@@ -6916,7 +7747,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H108"
   },
   {
     "codHer": "606",
@@ -6933,7 +7766,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "606",
@@ -6950,7 +7785,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H72"
   },
   {
     "codHer": "606",
@@ -6967,7 +7804,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H41"
   },
   {
     "codHer": "606",
@@ -6984,7 +7823,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "606",
@@ -7001,7 +7842,28 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
+  },
+  {
+    "codHer": "606",
+    "codHerNorm": "606",
+    "version": "138",
+    "pieza": "000",
+    "repeticion": "3",
+    "clave": "606 138 000 3",
+    "tipoMant": "Mantenimiento Tipo 2",
+    "cantidadUsos": 0,
+    "limiteUsos": 10,
+    "fechaReleaseMant": "2026-03-28 04:03",
+    "ultimaFechaUso": null,
+    "estadoContador": "OK",
+    "alertaNivelAlto": false,
+    "usosNivelAlto": 0,
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L116"
   },
   {
     "codHer": "606",
@@ -7018,7 +7880,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L74"
   },
   {
     "codHer": "606",
@@ -7035,7 +7899,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "606",
@@ -7052,7 +7918,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "689",
@@ -7069,7 +7937,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "M239"
   },
   {
     "codHer": "689",
@@ -7086,7 +7956,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "P139"
   },
   {
     "codHer": "730",
@@ -7103,7 +7975,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "M224"
   },
   {
     "codHer": "730",
@@ -7120,7 +7994,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "J55"
   },
   {
     "codHer": "730",
@@ -7137,7 +8013,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "J43"
   },
   {
     "codHer": "730",
@@ -7154,7 +8032,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "M253"
   },
   {
     "codHer": "730",
@@ -7171,7 +8051,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "N36"
   },
   {
     "codHer": "730",
@@ -7188,7 +8070,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "P57"
   },
   {
     "codHer": "730",
@@ -7205,7 +8089,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "P27"
   },
   {
     "codHer": "754",
@@ -7222,7 +8108,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "SIN UBICACION"
   },
   {
     "codHer": "762",
@@ -7239,7 +8127,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L39"
   },
   {
     "codHer": "762",
@@ -7256,7 +8146,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "762",
@@ -7273,7 +8165,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "762",
@@ -7290,7 +8184,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L63"
   },
   {
     "codHer": "762",
@@ -7307,7 +8203,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L100"
   },
   {
     "codHer": "762",
@@ -7324,7 +8222,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "762",
@@ -7341,7 +8241,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "763",
@@ -7358,7 +8260,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "763",
@@ -7375,7 +8279,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H83"
   },
   {
     "codHer": "763",
@@ -7392,7 +8298,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H163"
   },
   {
     "codHer": "763",
@@ -7409,7 +8317,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "768",
@@ -7426,7 +8336,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H258"
   },
   {
     "codHer": "768",
@@ -7443,7 +8355,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "768",
@@ -7460,7 +8374,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L104"
   },
   {
     "codHer": "802",
@@ -7477,7 +8393,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "802",
@@ -7494,7 +8412,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "802",
@@ -7511,7 +8431,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L58"
   },
   {
     "codHer": "802",
@@ -7528,7 +8450,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "M206"
   },
   {
     "codHer": "802",
@@ -7545,7 +8469,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "802",
@@ -7562,7 +8488,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "L99"
   },
   {
     "codHer": "802",
@@ -7579,7 +8507,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "802",
@@ -7596,7 +8526,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "802",
@@ -7613,7 +8545,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "SIN UBICACION "
   },
   {
     "codHer": "802",
@@ -7630,7 +8564,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": "SIN UBICACION "
   },
   {
     "codHer": "807",
@@ -7647,7 +8583,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "831",
@@ -7664,7 +8602,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L15"
   },
   {
     "codHer": "831",
@@ -7681,7 +8621,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H175"
   },
   {
     "codHer": "850",
@@ -7698,7 +8640,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H71"
   },
   {
     "codHer": "856",
@@ -7715,7 +8659,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "MEZANINE",
+    "puesto": "P53"
   },
   {
     "codHer": "884",
@@ -7732,7 +8678,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "P171"
   },
   {
     "codHer": "924",
@@ -7749,7 +8697,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "P4"
   },
   {
     "codHer": "924",
@@ -7766,7 +8716,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "W86"
   },
   {
     "codHer": "933",
@@ -7783,7 +8735,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B10",
+    "puesto": ""
   },
   {
     "codHer": "963",
@@ -7800,7 +8754,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "L19"
   },
   {
     "codHer": "963",
@@ -7817,7 +8773,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "963",
@@ -7834,7 +8792,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "H299"
   },
   {
     "codHer": "963",
@@ -7851,7 +8811,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   },
   {
     "codHer": "964",
@@ -7868,7 +8830,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "B2",
+    "puesto": "P155"
   },
   {
     "codHer": "964",
@@ -7885,7 +8849,9 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": "HORNOS",
+    "puesto": "K5"
   },
   {
     "codHer": "964",
@@ -7902,6 +8868,8 @@
     "estadoContador": "OK",
     "alertaNivelAlto": false,
     "usosNivelAlto": 0,
-    "ultimoUsoNivel": "BAJO"
+    "ultimoUsoNivel": "BAJO",
+    "ubicacion": null,
+    "puesto": null
   }
 ]

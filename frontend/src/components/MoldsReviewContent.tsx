@@ -8,9 +8,11 @@ import {
   CheckCircle2,
   ArrowUpDown,
   Loader2,
-  ShieldAlert
+  ShieldAlert,
+  Download
 } from 'lucide-react';
 import { motion } from 'framer-motion';
+import * as XLSX from 'xlsx';
 import api from '../lib/api';
 
 // --- Types ---
@@ -30,6 +32,8 @@ export interface MoldData {
   alertaNivelAlto: boolean;
   usosNivelAlto: number;
   ultimoUsoNivel: 'ALTO' | 'BAJO';
+  ubicacion?: string | null;
+  puesto?: string | null;
 }
 
 // --- Helper Functions ---
@@ -75,6 +79,43 @@ export function MoldsReviewContent({ onClose, onDataLoaded, isEmbedded = false }
       })
       .finally(() => setIsLoading(false));
   }, [onDataLoaded]);
+
+  // --- Descarga XLSX ---
+  const downloadAsXlsx = () => {
+    const rows = processedData.map(item => ({
+      'Molde':          item.codHer,
+      'Clave':          item.clave,
+      'Versión':        item.version,
+      'Pieza':          item.pieza,
+      'Repetición':     item.repeticion,
+      'Ubicación':      item.ubicacion ?? '—',
+      'Puesto':         item.puesto    ?? '—',
+      'Usos':           item.cantidadUsos,
+      'Límite':         item.limiteUsos,
+      'Estado Uso':     item.estadoContador,
+      'Alerta Nivel':   item.alertaNivelAlto ? `Sí (${item.usosNivelAlto} usos ≥ Niv.5)` : 'No',
+      'Último Nivel':   item.ultimoUsoNivel,
+      'Último Mto.':    item.fechaReleaseMant ?? '',
+      'Último Uso':     item.ultimaFechaUso   ?? '',
+    }));
+
+    const ws = XLSX.utils.json_to_sheet(rows);
+
+    // Ancho de columnas
+    ws['!cols'] = [
+      { wch: 12 }, { wch: 24 }, { wch: 8 }, { wch: 8 }, { wch: 8 },
+      { wch: 18 }, { wch: 18 }, { wch: 7 }, { wch: 7 }, { wch: 12 },
+      { wch: 26 }, { wch: 12 }, { wch: 18 }, { wch: 18 },
+    ];
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Herramentales M');
+
+    const fecha = new Date().toLocaleDateString('es-CO', {
+      day: '2-digit', month: '2-digit', year: 'numeric',
+    }).replace(/\//g, '-');
+    XLSX.writeFile(wb, `Reporte_Herramentales_${fecha}.xlsx`);
+  };
 
   // Process data (Search, Filter, Sort)
   const processedData = useMemo(() => {
@@ -197,7 +238,7 @@ export function MoldsReviewContent({ onClose, onDataLoaded, isEmbedded = false }
             </div>
           </div>
 
-          {/* Status Filters */}
+          {/* Status Filters + Download */}
           <div className="flex items-center gap-2 flex-wrap">
             <FilterButton 
               active={filterStatus === 'Todos'} 
@@ -229,6 +270,22 @@ export function MoldsReviewContent({ onClose, onDataLoaded, isEmbedded = false }
               activeClass="bg-emerald-500 text-white border-emerald-500 hover:bg-emerald-600"
               icon={<CheckCircle2 className="w-4 h-4" />}
             />
+
+            {/* Separador visual */}
+            <div className="w-px h-7 bg-gray-200 mx-1" />
+
+            {/* Botón Descargar XLSX */}
+            <button
+              onClick={downloadAsXlsx}
+              disabled={processedData.length === 0}
+              title={`Descargar ${processedData.length} herramentales como Excel`}
+              className="flex items-center gap-2 px-4 py-2 border rounded-xl text-sm font-semibold transition-all shadow-sm
+                         bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50 hover:border-emerald-400
+                         disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <Download className="w-4 h-4" />
+              Exportar
+            </button>
           </div>
 
         </div>
@@ -243,6 +300,7 @@ export function MoldsReviewContent({ onClose, onDataLoaded, isEmbedded = false }
               <th className="px-5 py-4 font-bold text-center">Ver.</th>
               <th className="px-5 py-4 font-bold text-center">Pieza</th>
               <th className="px-5 py-4 font-bold text-center">Rep.</th>
+              <th className="px-5 py-4 font-bold">Ubicación / Puesto</th>
               <th className="px-5 py-4 font-bold text-center">Usos / Límite</th>
               <th className="px-5 py-4 font-bold text-center">Estado Uso</th>
               <th className="px-5 py-4 font-bold text-center">Alertas (Nivel)</th>
@@ -253,7 +311,7 @@ export function MoldsReviewContent({ onClose, onDataLoaded, isEmbedded = false }
           <tbody className="divide-y divide-gray-100">
             {isLoading ? (
               <tr>
-                <td colSpan={9} className="px-6 py-20 text-center">
+                <td colSpan={10} className="px-6 py-20 text-center">
                   <div className="flex flex-col items-center justify-center gap-3 text-indigo-500">
                     <Loader2 className="w-8 h-8 animate-spin" />
                     <p className="font-semibold text-gray-500">Cargando herramentales desde SAP...</p>
@@ -279,7 +337,21 @@ export function MoldsReviewContent({ onClose, onDataLoaded, isEmbedded = false }
                     <td className="px-5 py-4 text-center text-gray-600 font-medium">{item.version}</td>
                     <td className="px-5 py-4 text-center text-gray-600 font-medium">{item.pieza}</td>
                     <td className="px-5 py-4 text-center text-gray-600 font-medium">{item.repeticion}</td>
-                    
+
+                    {/* Ubicación / Puesto */}
+                    <td className="px-5 py-4 text-xs">
+                      {item.ubicacion ? (
+                        <div>
+                          <div className="font-medium text-gray-700 leading-tight">{item.ubicacion}</div>
+                          {item.puesto && (
+                            <div className="text-gray-400 mt-0.5">{item.puesto}</div>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-gray-300 italic">—</span>
+                      )}
+                    </td>
+
                     <td className="px-5 py-4 text-center">
                       <div className="flex items-center justify-center gap-1.5">
                         <span className={`font-bold ${
@@ -322,7 +394,7 @@ export function MoldsReviewContent({ onClose, onDataLoaded, isEmbedded = false }
               })
             ) : (
               <tr>
-                <td colSpan={9} className="px-6 py-12 text-center text-gray-400">
+                <td colSpan={10} className="px-6 py-12 text-center text-gray-400">
                   <div className="flex flex-col items-center justify-center gap-3">
                     <Search className="w-8 h-8 opacity-20" />
                     <p>No se encontraron herramentales con los filtros actuales.</p>

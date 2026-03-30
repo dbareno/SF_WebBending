@@ -570,3 +570,44 @@ async def api_historial_cargues(
     except Exception as e:
         api_logger.error(f"Error en /smart/historial-cargues: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+# ── Conciliación Hornos ────────────────────────────────────────────────────────
+# Módulo independiente: NO involucra armador_cargues ni el flujo de sugerencias.
+# Fuente A: VW_CAMBIOESTADO (comercial) | Fuente B: SF_Cargue_SAP_Hornos (SF)
+# ─────────────────────────────────────────────────────────────────────────────
+
+@router.get("/smart/hornos-reconciliacion")
+async def api_hornos_reconciliacion(
+    inicio: Optional[str] = None,
+    fin: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    Conciliación de piezas ENTH/APROBADO para un rango de fechas lógicas.
+
+    Cruza VW_CAMBIOESTADO (Origen A) contra SF_Cargue_SAP_Hornos (Origen B)
+    mediante Left Join por OP (columna `Orden`) para detectar piezas que
+    fueron aprobadas en SAP pero NO registradas en la Power App.
+
+    Args:
+        inicio: Día lógico inicio en formato YYYY-MM-DD (opcional, por defecto: hoy).
+        fin: Día lógico fin en formato YYYY-MM-DD (opcional, por defecto: inicio).
+
+    Returns:
+        {
+          fecha_inicio, fecha_fin, dia_inicio, dia_fin,
+          total_origen_a, total_registrados_en_b,
+          cumplimiento_label, porcentaje_cumplimiento,
+          resumen_por_turno: [{turno, total, registrados, excepciones}],
+          excepciones: [{empleado, txt_material, orden, horno, fecha_hora, turno}]
+        }
+    """
+    from backend.smart_buffer.reconciliation import get_hornos_reconciliation_service
+
+    try:
+        api_logger.info(f"[Conciliación Hornos] Solicitud para rango: {inicio or 'hoy'} -> {fin or 'mismo que inicio'}")
+        service = get_hornos_reconciliation_service()
+        return service.get_reconciliation(start_date_str=inicio, end_date_str=fin)
+    except Exception as e:
+        api_logger.error(f"Error en /smart/hornos-reconciliacion: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))

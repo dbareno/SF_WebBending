@@ -1,14 +1,16 @@
 import { useState } from 'react'
-import { AlertTriangle, Hammer, Droplets, Wind } from 'lucide-react'
+import { AlertTriangle, Hammer, Droplets, Database } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { format } from 'date-fns'
 import { MoldsReviewContent, MoldData } from '../components/MoldsReviewContent'
+import { HornosReconciliationContent } from '../components/HornosReconciliationContent'
 
-type AlertTab = 'moldes' | 'agua' | 'gASP'
+type AlertTab = 'moldes' | 'agua' | 'hornos'
 
 export default function Alerts() {
     const [activeTab, setActiveTab] = useState<AlertTab>('moldes')
     const [moldsAlertCount, setMoldsAlertCount] = useState<number>(0)
+    const [hornosAlertCount, setHornosAlertCount] = useState<number>(0)
 
     const handleMoldsDataLoaded = (data: MoldData[]) => {
         const alts = data.filter(d => d.estadoContador === 'ALERTA').length
@@ -75,21 +77,21 @@ export default function Alerts() {
                         </div>
                     </motion.div>
 
-                    {/* Alertas GASP */}
+                    {/* Alertas Hornos */}
                     <motion.div
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.2 }}
-                        className="bg-purple-500/10 border border-purple-500/20 rounded-lg p-4 opacity-70"
+                        className="bg-orange-500/10 border border-orange-500/20 rounded-lg p-4"
                     >
                         <div className="flex items-center gap-3">
-                            <div className="w-12 h-12 rounded-full bg-purple-500/20 flex items-center justify-center">
-                                <Wind className="w-6 h-6 text-purple-400" />
+                            <div className="w-12 h-12 rounded-full bg-orange-500/20 flex items-center justify-center">
+                                <Database className="w-6 h-6 text-orange-500" />
                             </div>
                             <div>
-                                <p className="text-sm text-[hsl(var(--color-text-muted))]">Alertas GASP</p>
-                                <p className="text-2xl font-bold text-purple-400">0</p>
-                                <p className="text-xs text-purple-300">🚧 Próximamente</p>
+                                <p className="text-sm text-[hsl(var(--color-text-muted))]">Alerta registro de piezas</p>
+                                <p className="text-2xl font-bold text-orange-500">{hornosAlertCount}</p>
+                                <p className="text-xs text-orange-400">Piezas no registradas hoy</p>
                             </div>
                         </div>
                     </motion.div>
@@ -117,19 +119,19 @@ export default function Alerts() {
                     Prueba de Agua
                 </button>
                 <button
-                    onClick={() => setActiveTab('gASP')}
-                    className={`pb-3 px-1 border-b-2 transition-all ${activeTab === 'gASP'
+                    onClick={() => setActiveTab('hornos')}
+                    className={`pb-3 px-1 border-b-2 transition-all ${activeTab === 'hornos'
                         ? 'border-[hsl(var(--color-primary))] text-[hsl(var(--color-primary))] font-medium'
                         : 'border-transparent text-[hsl(var(--color-text-muted))] hover:text-[hsl(var(--color-text))]'
                         }`}
                 >
-                    GASP
+                    Alerta registro de piezas
                 </button>
             </div>
 
             {/* Contenido según Pestaña */}
             <div className="min-h-[500px]">
-                {activeTab === 'moldes' && (
+                <div className={activeTab === 'moldes' ? "block" : "hidden"}>
                     <motion.div
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
@@ -140,9 +142,22 @@ export default function Alerts() {
                             onDataLoaded={handleMoldsDataLoaded} 
                         />
                     </motion.div>
-                )}
+                </div>
 
-                {(activeTab === 'agua' || activeTab === 'gASP') && (
+                <div className={activeTab === 'hornos' ? "block" : "hidden"}>
+                    <motion.div
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="card h-[700px] flex flex-col overflow-hidden"
+                    >
+                        <HornosReconciliationContent 
+                            isEmbedded={true}
+                            onDataLoaded={setHornosAlertCount}
+                        />
+                    </motion.div>
+                </div>
+
+                {activeTab === 'agua' && (
                     <div className="flex flex-col items-center justify-center py-20 text-center card h-[500px]">
                         <motion.div 
                             initial={{ scale: 0.8, opacity: 0 }}
