@@ -59,6 +59,10 @@ class MoldData(BaseModel):
     usosNivelAlto: int
     ultimoUsoNivel: str
 
+    # Ubicación física (desde AppControlInventarios_RegistroInventario)
+    ubicacion: Optional[str] = None
+    puesto: Optional[str] = None
+
 
 def fetch_dataframe(query: str, db_config, name: str) -> pd.DataFrame:
     """Ejecuta una consulta SQL y retorna un DataFrame usando SQLAlchemy"""
@@ -204,20 +208,114 @@ def get_molds_data() -> List[MoldData]:
     WHERE PTO_TRABAJO = '01CORTE' AND CLV_MODEL = '01VEXT' AND CONTADOR = 1
     """
 
+    # 5. Consulta RegistroInventario (Productivity DB) - Ubicación física del molde
+    # ROW_NUMBER() garantiza 1 sola fila por clave. Cuando se conozca la columna de
+    # fecha exacta, reemplazar (SELECT NULL) por esa columna DESC para tomar siempre
+    # el registro más reciente.
+    query_inventario = """
+    WITH InventarioRanked AS (
+        SELECT
+            RIGHT('0000' + CAST(TRY_CAST(CodMolde AS INT) AS VARCHAR(10)), 4)  AS CodMoldeNorm,
+            RIGHT('000'  + LTRIM(RTRIM(CAST(TRY_CAST(Version   AS INT) AS VARCHAR(10)))), 3) AS VersionNorm,
+            RIGHT('000'  + LTRIM(RTRIM(CAST(TRY_CAST(Pieza     AS INT) AS VARCHAR(10)))), 3) AS PiezaNorm,
+            LTRIM(RTRIM(Repeticion)) AS Repeticion,
+            Ubicacion,
+            Puesto,
+            ROW_NUMBER() OVER (
+                PARTITION BY
+                    TRY_CAST(CodMolde AS INT),
+                    TRY_CAST(Version  AS INT),
+                    TRY_CAST(Pieza    AS INT),
+                    LTRIM(RTRIM(Repeticion))
+                ORDER BY (SELECT NULL)  -- TODO: reemplazar por columna de fecha DESC
+            ) AS rn
+        FROM AppControlInventarios_RegistroInventario
+        WHERE LTRIM(RTRIM(TIPO)) = 'M'
+    )
+    SELECT CodMoldeNorm, VersionNorm, PiezaNorm, Repeticion, Ubicacion, Puesto
+    FROM InventarioRanked
+    WHERE rn = 1
+    """
+
     # Ejecutar paralelamente
-    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as executor:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=5) as executor:
         f_mto = executor.submit(fetch_dataframe, query_ultimo_mto, db_configs.productivity, 'UltimoMto')
         f_historial = executor.submit(fetch_dataframe, query_historial, db_configs.smartfactory, 'HistorialCargue')
         f_zfer = executor.submit(fetch_dataframe, query_zfer, db_configs.zfer, 'ZFER')
         f_cons1 = executor.submit(fetch_dataframe, query_consulta1, db_configs.comercial, 'Consulta1')
+        f_inv = executor.submit(fetch_dataframe, query_inventario, db_configs.productivity, 'RegistroInventario')
 
         df_mto = f_mto.result()
         df_hist = f_historial.result()
         df_zfer = f_zfer.result()
         df_cons1 = f_cons1.result()
+        df_inv = f_inv.result()
 
     if df_mto.empty:
         return []
+
+    # ── Cruce con RegistroInventario (Ubicación / Puesto) ────────────────────
+    # Todo este bloque está envuelto en try/except para garantizar que cualquier
+    # error (tabla inexistente, cast fallido, NaN inesperado) NO rompa el flujo
+    # principal. En caso de error simplemente se añaden columnas nulas.
+    try:
+        if not df_inv.empty:
+            def _safe_pad(val, width: int) -> str:
+                """Zero-pad numérico. Maneja NaN, None y strings no-numéricos."""
+                if val is None:
+                    return ''
+                s = str(val).strip()
+                if not s or s.lower() == 'nan':
+                    return ''
+                return str(int(s)).zfill(width) if s.isdigit() else s
+
+            # Clave de cruce en df_mto
+            # lambda segura: verifica que x sea str antes de llamar .isdigit()
+            df_mto['_CodNumNorm'] = (
+                df_mto['CodHer']
+                .str.upper()
+                .str.replace('M', '', regex=False)
+                .str.strip()
+                .apply(lambda x: x.zfill(4) if isinstance(x, str) and x.isdigit() else (x if isinstance(x, str) else ''))
+            )
+            df_mto['_VersionPad'] = df_mto['Version'].apply(lambda v: _safe_pad(v, 3))
+            df_mto['_PiezaPad']   = df_mto['Pieza'].apply(lambda p: _safe_pad(p, 3))
+            df_mto['_RepStr']     = df_mto['Repeticion'].astype(str).str.strip()
+            df_mto['_JoinKey']    = (
+                df_mto['_CodNumNorm'] + '|' +
+                df_mto['_VersionPad'] + '|' +
+                df_mto['_PiezaPad']   + '|' +
+                df_mto['_RepStr']
+            )
+
+            # Clave de cruce en df_inv (columnas ya normalizadas por SQL)
+            df_inv['_JoinKey'] = (
+                df_inv['CodMoldeNorm'].astype(str).str.strip() + '|' +
+                df_inv['VersionNorm'].astype(str).str.strip()  + '|' +
+                df_inv['PiezaNorm'].astype(str).str.strip()    + '|' +
+                df_inv['Repeticion'].astype(str).str.strip()
+            )
+            # Asegurar unicidad en df_inv antes del join (por si acaso)
+            df_inv_unique = df_inv.drop_duplicates(subset='_JoinKey', keep='first')
+
+            df_mto = pd.merge(
+                df_mto,
+                df_inv_unique[['_JoinKey', 'Ubicacion', 'Puesto']],
+                on='_JoinKey',
+                how='left'
+            )
+            system_logger.info(
+                f"JOIN RegistroInventario: {df_inv_unique['_JoinKey'].nunique()} claves únicas. "
+                f"Moldes con ubicación: {df_mto['Ubicacion'].notna().sum()}/{len(df_mto)}"
+            )
+        else:
+            system_logger.warning("RegistroInventario vacío o tabla no encontrada. Ubicación/Puesto = None.")
+            df_mto['Ubicacion'] = None
+            df_mto['Puesto']    = None
+    except Exception as e:
+        system_logger.error(f"Error en cruce RegistroInventario (no crítico): {e}. Ubicación/Puesto = None.")
+        df_mto['Ubicacion'] = None
+        df_mto['Puesto']    = None
 
     # Join Historial con Consulta1 (Para obtener ZFER)
     df_hist = pd.merge(df_hist, df_cons1, left_on='Orden', right_on='ORDEN', how='left')
@@ -333,6 +431,10 @@ def get_molds_data() -> List[MoldData]:
         fecha_mant_str = fecha_mant.strftime('%Y-%m-%d %H:%M') if pd.notnull(fecha_mant) else None
         ultima_fecha_str = ultima_fecha.strftime('%Y-%m-%d %H:%M') if pd.notnull(ultima_fecha) else None
         
+        # Recuperar Ubicacion / Puesto del JOIN (puede ser NaN si no hubo coincidencia)
+        _ubicacion = row.get('Ubicacion')
+        _puesto    = row.get('Puesto')
+
         resultados.append(MoldData(
             codHer=cod_her_orig,
             codHerNorm=cod,
@@ -348,7 +450,9 @@ def get_molds_data() -> List[MoldData]:
             estadoContador=estado_contador,
             alertaNivelAlto=alerta_nivel_alto,
             usosNivelAlto=usos_nivel_alto,
-            ultimoUsoNivel=ultimo_uso_nivel
+            ultimoUsoNivel=ultimo_uso_nivel,
+            ubicacion=str(_ubicacion) if pd.notnull(_ubicacion) else None,
+            puesto=str(_puesto) if pd.notnull(_puesto) else None,
         ))
 
     return resultados
