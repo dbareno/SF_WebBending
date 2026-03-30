@@ -1584,103 +1584,136 @@ function SmartBufferTab({
     )
 }
 
-// ── Sub-componente compartido: fila colapsable por Cargue_Unico ───────────────
-function CargueDetalleRow({
-    cargue,
-    expanded,
-    onToggle,
-}: {
-    cargue: CargueDetalle
-    expanded: boolean
-    onToggle: () => void
-}) {
-    // Extraer número de cargue del tipo_cargue ("Cargue 5" → 5)
-    const idCargue = parseInt((cargue.tipo_cargue || '').replace(/\D/g, ''), 10)
-    const imgSrc = isNaN(idCargue) ? null : `/cargues_img/Cargue${idCargue}_comp.jpg`
+// ── Sub-componente compartido: Tabla Plana de Piezas con Visor de Layout ───────────────
+function FlatPiezasTable({ data }: { data: CargueDetalle[] }) {
+    const [layoutRef, setLayoutRef] = useState<{ cargue: CargueDetalle, highlightPieza: string } | null>(null)
+
+    const flatPiezas = React.useMemo(() => {
+        return data.flatMap(c => 
+            c.piezas.map(p => ({
+                ...p,
+                _cargue: c
+            }))
+        )
+    }, [data])
 
     return (
-        <div className="border border-gray-100 rounded-xl overflow-hidden shadow-sm">
-            {/* Cabecera clic-able */}
-            <button
-                onClick={onToggle}
-                className="w-full flex items-center justify-between px-4 py-2.5 bg-gray-50 hover:bg-gray-100 transition text-left"
-            >
-                <div className="flex items-center gap-3">
-                    <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform ${expanded ? 'rotate-180' : ''}`} />
-                    <div>
-                        <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold text-gray-800">{cargue.tipo_cargue || cargue.cargue_unico.slice(0, 24)}</span>
-                            <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                                cargue.horno.includes('h') ? 'bg-blue-100 text-blue-700' : 'bg-orange-100 text-orange-700'
-                            }`}>{cargue.horno.toUpperCase()}</span>
-                            <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                                cargue.sap_enviado ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'
-                            }`}>{cargue.sap_enviado ? 'SAP ✓' : 'SAP pendiente'}</span>
-                        </div>
-                        <p className="text-[10px] text-gray-400 mt-0.5">
-                            {cargue.operario_nombre} · {cargue.fecha_registro ? new Date(cargue.fecha_registro).toLocaleString('es', {hour:'2-digit', minute:'2-digit', day:'2-digit', month:'2-digit'}) : ''}
-                        </p>
+        <div className="border border-gray-100 rounded-xl overflow-hidden shadow-sm bg-white mt-1">
+            <div className="overflow-x-auto max-h-[60vh]">
+                <table className="w-full text-[11px] text-left">
+                    <thead className="bg-gray-50 border-b border-gray-200 sticky top-0 shadow-sm z-10">
+                        <tr className="text-gray-500 uppercase text-[9px] font-bold">
+                            <th className="px-3 py-2">Horno</th>
+                            <th className="px-3 py-2">Fecha/Hora</th>
+                            <th className="px-3 py-2">Orden</th>
+                            <th className="px-3 py-2">Vehículo</th>
+                            <th className="px-3 py-2">Pieza</th>
+                            <th className="px-3 py-2">Molde</th>
+                            <th className="px-3 py-2">Niv.</th>
+                            <th className="px-3 py-2">Set m²</th>
+                            <th className="px-3 py-2">SAP</th>
+                            <th className="px-3 py-2 text-center">Contexto</th>
+                        </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                        {flatPiezas.map((p, i) => (
+                            <tr key={`${p.orden}-${i}`} className="hover:bg-indigo-50/40 transition-colors">
+                                <td className="px-3 py-2">
+                                    <span className="font-bold text-gray-700">{p._cargue.horno.toUpperCase()}</span>
+                                    <span className="block text-[8.5px] text-gray-400 font-medium truncate max-w-[80px]" title={p._cargue.operario_nombre}>
+                                        {p._cargue.operario_nombre?.split(' ').slice(0, 2).join(' ')}
+                                    </span>
+                                </td>
+                                <td className="px-3 py-2 text-gray-500">
+                                    <span className="block">{p.hora || '—'}</span>
+                                    {p._cargue.fecha_registro && <span className="text-[9px] text-gray-400 block">{new Date(p._cargue.fecha_registro).toLocaleDateString('es',{day:'2-digit',month:'2-digit'})}</span>}
+                                </td>
+                                <td className="px-3 py-2 font-mono text-indigo-700">{p.orden}</td>
+                                <td className="px-3 py-2 max-w-[120px] truncate" title={p.vehiculo}>{p.vehiculo || '—'}</td>
+                                <td className="px-3 py-2 max-w-[80px] truncate" title={p.pieza}>{p.pieza || '—'}</td>
+                                <td className="px-3 py-2">{p.molde || '—'}</td>
+                                <td className="px-3 py-2">
+                                    <span className="bg-purple-50 text-purple-700 px-1.5 py-0.5 rounded font-bold">{p.nivel || '—'}</span>
+                                </td>
+                                <td className="px-3 py-2 font-semibold text-gray-600">{p.set_area?.toFixed(3)}</td>
+                                <td className="px-3 py-2">
+                                    <span className={`font-bold ${p.cargado_sap === 1 ? 'text-green-600' : 'text-amber-500'}`}>
+                                        {p.cargado_sap === 1 ? '✓' : '—'}
+                                    </span>
+                                </td>
+                                <td className="px-3 py-2 text-center">
+                                    <button 
+                                        onClick={() => setLayoutRef({ cargue: p._cargue, highlightPieza: p.orden })}
+                                        className="inline-flex items-center justify-center p-1.5 bg-indigo-50 hover:bg-indigo-100 border border-indigo-100 rounded text-indigo-600 transition"
+                                        title="Ver Layout y Compañeras"
+                                    >
+                                        🖼️ Ver
+                                    </button>
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+                {flatPiezas.length === 0 && (
+                    <div className="py-8 text-center text-gray-400 text-xs italic">
+                        No hay piezas para mostrar.
                     </div>
-                </div>
-                <div className="text-right shrink-0">
-                    <p className="text-sm font-black text-indigo-600">{cargue.set_area_total.toFixed(3)}</p>
-                    <p className="text-[9px] text-gray-400 font-bold uppercase">Set m²</p>
-                </div>
-            </button>
+                )}
+            </div>
 
-            {/* Contenido expandido */}
-            {expanded && (
-                <div className="p-3 border-t border-gray-100 bg-white">
-                    <div className="flex gap-4">
-                        {/* Imagen del cargue */}
-                        {imgSrc && (
-                            <div className="shrink-0 w-28">
+            {/* Modal de Layout Contextual */}
+            {layoutRef && (
+                <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+                    <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+                        <div className="p-3 border-b bg-slate-50 flex items-center justify-between">
+                            <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2">
+                                🖼️ Contexto del Cargue
+                                <span className="bg-white border rounded px-1.5 text-xs font-monotext-gray-600">
+                                    {layoutRef.cargue.tipo_cargue || layoutRef.cargue.cargue_unico.slice(0, 8)}
+                                </span>
+                            </h3>
+                            <button onClick={() => setLayoutRef(null)} className="text-gray-400 hover:text-red-500 p-1 rounded-full hover:bg-gray-200 transition">
+                                <XCircle className="w-5 h-5" />
+                            </button>
+                        </div>
+                        <div className="p-4 overflow-y-auto space-y-4 bg-slate-50/50">
+                            {/* Imagen */}
+                            {parseInt((layoutRef.cargue.tipo_cargue || '').replace(/\D/g, ''), 10) ? (
                                 <img
-                                    src={imgSrc}
-                                    alt={`Esquema ${cargue.tipo_cargue}`}
-                                    className="w-full rounded-lg border border-gray-100 object-contain bg-slate-50"
+                                    src={`/cargues_img/Cargue${parseInt((layoutRef.cargue.tipo_cargue || '').replace(/\D/g, ''), 10)}_comp.jpg`}
+                                    alt="Layout del Cargue"
+                                    className="w-full max-w-[220px] mx-auto rounded-lg shadow-sm border border-gray-200 bg-white object-contain"
                                     onError={e => { (e.target as HTMLImageElement).style.display = 'none' }}
                                 />
+                            ) : null}
+                            <div className="text-xs text-center text-gray-500 mb-1">
+                                <span className="font-bold uppercase text-indigo-700 bg-indigo-50 px-2 rounded-full">{layoutRef.cargue.horno}</span> · Operación por <span className="font-medium text-gray-700 truncate max-w-[120px] inline-flex align-bottom">{(layoutRef.cargue.operario_nombre||'').split(' ').slice(0,2).join(' ')}</span>
                             </div>
-                        )}
-                        {/* Tabla de piezas */}
-                        <div className="flex-1 overflow-x-auto">
-                            <table className="w-full text-[11px] text-left">
-                                <thead>
-                                    <tr className="text-gray-400 uppercase text-[9px] font-bold border-b border-gray-100">
-                                        <th className="pb-1 pr-2">Pos</th>
-                                        <th className="pb-1 pr-2">Orden</th>
-                                        <th className="pb-1 pr-2">Vehículo</th>
-                                        <th className="pb-1 pr-2">Pieza</th>
-                                        <th className="pb-1 pr-2">Molde</th>
-                                        <th className="pb-1 pr-2">Niv.</th>
-                                        <th className="pb-1 pr-2">Set m²</th>
-                                        <th className="pb-1 pr-2">Hora</th>
-                                        <th className="pb-1">SAP</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-gray-50">
-                                    {cargue.piezas.map((p, pi) => (
-                                        <tr key={pi} className="hover:bg-gray-50">
-                                            <td className="py-1 pr-2 font-bold text-gray-600">{p.posicion}</td>
-                                            <td className="py-1 pr-2 font-mono">{p.orden}</td>
-                                            <td className="py-1 pr-2 max-w-[120px] truncate" title={p.vehiculo}>{p.vehiculo || '—'}</td>
-                                            <td className="py-1 pr-2 max-w-[80px] truncate" title={p.pieza}>{p.pieza || '—'}</td>
-                                            <td className="py-1 pr-2">{p.molde || '—'}</td>
-                                            <td className="py-1 pr-2">
-                                                <span className="bg-purple-50 text-purple-700 px-1 rounded font-bold">{p.nivel || '—'}</span>
-                                            </td>
-                                            <td className="py-1 pr-2 font-semibold text-indigo-600">{p.set_area?.toFixed(3)}</td>
-                                            <td className="py-1 pr-2 text-gray-400">{p.hora || '—'}</td>
-                                            <td className="py-1">
-                                                <span className={`font-bold ${p.cargado_sap === 1 ? 'text-green-600' : 'text-amber-500'}`}>
-                                                    {p.cargado_sap === 1 ? '✓' : '0'}
-                                                </span>
-                                            </td>
+                            
+                            {/* Lista de compañeras */}
+                            <div className="border rounded-lg overflow-hidden line-clamp-none bg-white shadow-sm">
+                                <table className="w-full text-xs text-left">
+                                    <thead className="bg-slate-100 border-b border-gray-200">
+                                        <tr className="text-slate-500 uppercase font-bold text-[9px] tracking-wider">
+                                            <th className="px-3 py-2">Pos</th>
+                                            <th className="px-3 py-2">OP (Orden)</th>
+                                            <th className="px-3 py-2">Pieza</th>
                                         </tr>
-                                    ))}
-                                </tbody>
-                            </table>
+                                    </thead>
+                                    <tbody className="divide-y divide-gray-100">
+                                        {layoutRef.cargue.piezas.map((cp, idx) => {
+                                            const isSelected = cp.orden === layoutRef.highlightPieza;
+                                            return (
+                                                <tr key={idx} className={isSelected ? 'bg-indigo-50 border-l-4 border-indigo-500' : 'bg-white border-l-4 border-transparent'}>
+                                                    <td className={`px-3 py-2 font-bold ${isSelected ? 'text-indigo-600' : 'text-slate-400'}`}>{cp.posicion}</td>
+                                                    <td className={`px-3 py-2 font-mono ${isSelected ? 'text-indigo-800 font-bold' : 'text-slate-700'}`}>{cp.orden} {isSelected && <span className="ml-1 text-[8px] uppercase tracking-wider bg-indigo-500 text-white px-1 py-0.5 rounded">Tú</span>}</td>
+                                                    <td className="px-3 py-2 text-[10px] text-slate-600 truncate max-w-[120px]" title={cp.pieza}>{cp.pieza}</td>
+                                                </tr>
+                                            )
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -1705,11 +1738,7 @@ export default function Buffer() {
     const [produccionDias, setProduccionDias] = useState<ProduccionDia[]>([])
     const [produccionDiasLoading, setProduccionDiasLoading] = useState(false)
 
-    // Modal detalle de turno
-    const [shiftDetailModal, setShiftDetailModal] = useState<ShiftMetric | null>(null)
-    const [shiftDetailData, setShiftDetailData] = useState<CargueDetalle[]>([])
-    const [shiftDetailLoading, setShiftDetailLoading] = useState(false)
-    const [shiftDetailExpanded, setShiftDetailExpanded] = useState<string | null>(null)
+    // Modal detalle de turno (Unificado usando historicalOpen)
 
     // Modal histórico
     const [historicalOpen, setHistoricalOpen] = useState(false)
@@ -1720,7 +1749,6 @@ export default function Buffer() {
     })
     const [historicalData, setHistoricalData] = useState<CargueDetalle[]>([])
     const [historicalLoading, setHistoricalLoading] = useState(false)
-    const [historicalExpanded, setHistoricalExpanded] = useState<string | null>(null)
 
     const fetchShiftMetrics = async () => {
         setShiftMetricsLoading(true)
@@ -1747,26 +1775,35 @@ export default function Buffer() {
     }
 
     const openShiftDetail = async (sm: ShiftMetric) => {
-        setShiftDetailModal(sm)
-        setShiftDetailExpanded(null)
-        setShiftDetailLoading(true)
-        setShiftDetailData([])
+        const d_inicio = sm.inicio.slice(0, 10)
+        const d_fin = sm.fin.slice(0, 10)
+        
+        setHistoricalFilters(f => ({
+             ...f,
+             fechaInicio: d_inicio,
+             fechaFin: d_fin,
+             turno: sm.turno,
+             horno: '', orden: '', vehiculo: ''
+        }))
+        setHistoricalOpen(true)
+        setHistoricalLoading(true)
+        setHistoricalData([])
+        
         try {
             const response = await api.get(
                 `/buffer/smart/shift-detail?inicio=${sm.inicio}&fin=${sm.fin}`
             )
-            setShiftDetailData(response.data)
+            setHistoricalData(response.data)
         } catch (error) {
             console.error('Error fetching shift detail:', error)
         } finally {
-            setShiftDetailLoading(false)
+            setHistoricalLoading(false)
         }
     }
 
     const fetchHistorial = async () => {
         setHistoricalLoading(true)
         setHistoricalData([])
-        setHistoricalExpanded(null)
         try {
             const body: any = {
                 fecha_inicio: historicalFilters.fechaInicio,
@@ -2146,45 +2183,7 @@ export default function Buffer() {
                 </div>
             </div>
 
-            {/* ── Modal Detalle de Turno ────────────────────────────────── */}
-            {shiftDetailModal && (
-                <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-                    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] flex flex-col">
-                        {/* Header */}
-                        <div className="px-5 py-4 border-b flex items-center justify-between shrink-0">
-                            <div>
-                                <h3 className="font-bold text-base text-gray-800 flex items-center gap-2">
-                                    <Clock className="w-4 h-4 text-indigo-500" />
-                                    Detalle — {shiftDetailModal.turno}
-                                    <span className="text-xs font-normal text-gray-400">
-                                        {new Date(shiftDetailModal.inicio).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',hour12:false})} – {new Date(shiftDetailModal.fin).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',hour12:false})}
-                                    </span>
-                                </h3>
-                                {shiftDetailData.length > 0 && (
-                                    <p className="text-xs text-gray-500 mt-0.5">
-                                        {shiftDetailData.length} cargues · {shiftDetailData.reduce((s,c)=>s+c.piezas.length,0)} piezas · {shiftDetailData.reduce((s,c)=>s+c.set_area_total,0).toFixed(3)} m² Set Área
-                                    </p>
-                                )}
-                            </div>
-                            <button onClick={() => setShiftDetailModal(null)} className="p-2 rounded-full hover:bg-gray-100 text-gray-400 hover:text-gray-700 transition">
-                                <XCircle className="w-5 h-5" />
-                            </button>
-                        </div>
-                        {/* Body */}
-                        <div className="flex-1 overflow-y-auto p-4 space-y-2">
-                            {shiftDetailLoading ? (
-                                <div className="flex items-center justify-center py-12 text-indigo-400">
-                                    <RefreshCw className="w-6 h-6 animate-spin mr-2" /> Cargando detalle...
-                                </div>
-                            ) : shiftDetailData.length === 0 ? (
-                                <div className="text-center py-10 text-gray-400 text-sm">No hay cargues registrados en este turno.</div>
-                            ) : shiftDetailData.map(c => (
-                                <CargueDetalleRow key={c.cargue_unico} cargue={c} expanded={shiftDetailExpanded === c.cargue_unico} onToggle={() => setShiftDetailExpanded(prev => prev === c.cargue_unico ? null : c.cargue_unico)} />
-                            ))}
-                        </div>
-                    </div>
-                </div>
-            )}
+            {/* ── Modal Detalle de Turno Eliminado (unificado con Historial) ── */}
 
             {/* ── Modal Historial Histórico ─────────────────────────────── */}
             {historicalOpen && (
@@ -2199,78 +2198,79 @@ export default function Buffer() {
                                 <XCircle className="w-5 h-5" />
                             </button>
                         </div>
-                        {/* Filtros */}
-                        <div className="px-5 py-3 border-b bg-gray-50 shrink-0">
-                            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                                <div className="space-y-1">
-                                    <label className="text-[10px] font-bold text-gray-500 uppercase">Fecha Inicio</label>
-                                    <input type="date" value={historicalFilters.fechaInicio}
-                                        onChange={e => setHistoricalFilters(f=>({...f, fechaInicio: e.target.value}))}
-                                        className="w-full text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-violet-300" />
+                        {/* Filtros Compactos */}
+                        <div className="px-5 py-2 border-b bg-gray-50 flex flex-col gap-2 shrink-0">
+                            <div className="flex flex-wrap items-end gap-2">
+                                <div className="w-24">
+                                     <label className="text-[9px] font-bold text-gray-500 uppercase">Inicio</label>
+                                     <input type="date" value={historicalFilters.fechaInicio}
+                                         onChange={e => setHistoricalFilters(f=>({...f, fechaInicio: e.target.value}))}
+                                         className="w-full text-[10px] border border-gray-200 rounded px-1.5 py-1 focus:outline-none focus:ring-1 focus:ring-violet-300" />
                                 </div>
-                                <div className="space-y-1">
-                                    <label className="text-[10px] font-bold text-gray-500 uppercase">Fecha Fin</label>
-                                    <input type="date" value={historicalFilters.fechaFin}
-                                        onChange={e => setHistoricalFilters(f=>({...f, fechaFin: e.target.value}))}
-                                        className="w-full text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-violet-300" />
+                                <div className="w-24">
+                                     <label className="text-[9px] font-bold text-gray-500 uppercase">Fin</label>
+                                     <input type="date" value={historicalFilters.fechaFin}
+                                         onChange={e => setHistoricalFilters(f=>({...f, fechaFin: e.target.value}))}
+                                         className="w-full text-[10px] border border-gray-200 rounded px-1.5 py-1 focus:outline-none focus:ring-1 focus:ring-violet-300" />
                                 </div>
-                                <div className="space-y-1">
-                                    <label className="text-[10px] font-bold text-gray-500 uppercase">Turno</label>
-                                    <select value={historicalFilters.turno}
-                                        onChange={e => setHistoricalFilters(f=>({...f, turno: e.target.value}))}
-                                        className="w-full text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-violet-300 bg-white">
-                                        <option value="">Todos</option>
-                                        <option value="T1">T1</option>
-                                        <option value="T2">T2</option>
-                                        <option value="T3">T3</option>
-                                    </select>
+                                <div className="w-16">
+                                     <label className="text-[9px] font-bold text-gray-500 uppercase">Turno</label>
+                                     <select value={historicalFilters.turno}
+                                         onChange={e => setHistoricalFilters(f=>({...f, turno: e.target.value}))}
+                                         className="w-full text-[10px] border border-gray-200 rounded px-1.5 py-1 focus:outline-none focus:ring-1 focus:ring-violet-300 bg-white">
+                                         <option value="">Todos</option>
+                                         <option value="T1">T1</option>
+                                         <option value="T2">T2</option>
+                                         <option value="T3">T3</option>
+                                     </select>
                                 </div>
-                                <div className="space-y-1">
-                                    <label className="text-[10px] font-bold text-gray-500 uppercase">Horno</label>
-                                    <select value={historicalFilters.horno}
-                                        onChange={e => setHistoricalFilters(f=>({...f, horno: e.target.value}))}
-                                        className="w-full text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-violet-300 bg-white">
-                                        <option value="">Todos</option>
-                                        <option value="h1">H1</option>
-                                        <option value="h2">H2</option>
-                                        <option value="h9">H9</option>
-                                        <option value="h10">H10</option>
-                                        <option value="s1">S1</option>
-                                        <option value="s2">S2</option>
-                                        <option value="s3">S3</option>
-                                    </select>
+                                <div className="w-20">
+                                     <label className="text-[9px] font-bold text-gray-500 uppercase">Horno</label>
+                                     <select value={historicalFilters.horno}
+                                         onChange={e => setHistoricalFilters(f=>({...f, horno: e.target.value}))}
+                                         className="w-full text-[10px] border border-gray-200 rounded px-1.5 py-1 focus:outline-none focus:ring-1 focus:ring-violet-300 bg-white">
+                                         <option value="">Todos</option>
+                                         <option value="h1">H1</option>
+                                         <option value="h2">H2</option>
+                                         <option value="h9">H9</option>
+                                         <option value="h10">H10</option>
+                                         <option value="s1">S1</option>
+                                         <option value="s2">S2</option>
+                                         <option value="s3">S3</option>
+                                     </select>
                                 </div>
-                                <div className="space-y-1">
-                                    <label className="text-[10px] font-bold text-gray-500 uppercase">Op (Orden)</label>
-                                    <input type="text" placeholder="número de orden" value={historicalFilters.orden}
-                                        onChange={e => setHistoricalFilters(f=>({...f, orden: e.target.value}))}
-                                        className="w-full text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-violet-300" />
+                                <div className="w-24">
+                                     <label className="text-[9px] font-bold text-gray-500 uppercase">Orden</label>
+                                     <input type="text" placeholder="número" value={historicalFilters.orden}
+                                         onChange={e => setHistoricalFilters(f=>({...f, orden: e.target.value}))}
+                                         className="w-full text-[10px] border border-gray-200 rounded px-1.5 py-1 focus:outline-none focus:ring-1 focus:ring-violet-300" />
                                 </div>
-                                <div className="space-y-1">
-                                    <label className="text-[10px] font-bold text-gray-500 uppercase">Vehículo</label>
-                                    <input type="text" placeholder="buscar vehículo..." value={historicalFilters.vehiculo}
-                                        onChange={e => setHistoricalFilters(f=>({...f, vehiculo: e.target.value}))}
-                                        className="w-full text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-violet-300" />
+                                <div className="w-32">
+                                     <label className="text-[9px] font-bold text-gray-500 uppercase">Vehículo</label>
+                                     <input type="text" placeholder="buscar..." value={historicalFilters.vehiculo}
+                                         onChange={e => setHistoricalFilters(f=>({...f, vehiculo: e.target.value}))}
+                                         className="w-full text-[10px] border border-gray-200 rounded px-1.5 py-1 focus:outline-none focus:ring-1 focus:ring-violet-300" />
                                 </div>
+                                
+                                <button onClick={fetchHistorial} disabled={historicalLoading}
+                                    className="ml-auto flex items-center gap-1 px-3 py-1 text-[11px] font-bold text-white bg-violet-600 hover:bg-violet-700 rounded disabled:opacity-50 transition shadow-sm h-[26px]">
+                                    {historicalLoading ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Search className="w-3 h-3" />}
+                                    Buscar
+                                </button>
                             </div>
-                            {/* Accesos rápidos de fecha */}
-                            <div className="flex items-center gap-2 mt-2">
-                                <span className="text-[10px] text-gray-400 font-semibold">Acceso rápido:</span>
+                            
+                            <div className="flex items-center gap-2">
+                                <span className="text-[9px] text-gray-400 font-semibold">Rápidos:</span>
                                 {[
                                     { label: 'Hoy', fn: () => { const t = new Date().toISOString().slice(0,10); setHistoricalFilters(f=>({...f, fechaInicio:t, fechaFin:t})) }},
                                     { label: 'Ayer', fn: () => { const y = new Date(Date.now()-86400000).toISOString().slice(0,10); setHistoricalFilters(f=>({...f, fechaInicio:y, fechaFin:y})) }},
                                     { label: 'Últ. 7 días', fn: () => { const t=new Date().toISOString().slice(0,10); const s=new Date(Date.now()-6*86400000).toISOString().slice(0,10); setHistoricalFilters(f=>({...f, fechaInicio:s, fechaFin:t})) }},
                                 ].map(q => (
                                     <button key={q.label} onClick={q.fn}
-                                        className="text-[10px] font-semibold px-2 py-0.5 rounded-md border border-violet-200 text-violet-600 hover:bg-violet-50 transition">
+                                        className="text-[9px] font-semibold px-2 py-0.5 rounded border border-violet-200 text-violet-600 hover:bg-violet-50 transition">
                                         {q.label}
                                     </button>
                                 ))}
-                                <button onClick={fetchHistorial} disabled={historicalLoading}
-                                    className="ml-auto flex items-center gap-1.5 px-4 py-1.5 text-xs font-bold text-white bg-violet-600 hover:bg-violet-700 rounded-lg disabled:opacity-50 transition shadow-sm">
-                                    {historicalLoading ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Search className="w-3 h-3" />}
-                                    Buscar
-                                </button>
                             </div>
                         </div>
                         {/* Resultados */}
@@ -2288,9 +2288,7 @@ export default function Buffer() {
                                     <div className="text-xs text-gray-500 mb-2 font-medium">
                                         {historicalData.length} cargues · {historicalData.reduce((s,c)=>s+c.piezas.length,0)} piezas · {historicalData.reduce((s,c)=>s+c.set_area_total,0).toFixed(3)} m² Set Área
                                     </div>
-                                    {historicalData.map(c => (
-                                        <CargueDetalleRow key={c.cargue_unico} cargue={c} expanded={historicalExpanded === c.cargue_unico} onToggle={() => setHistoricalExpanded(prev => prev === c.cargue_unico ? null : c.cargue_unico)} />
-                                    ))}
+                                    <FlatPiezasTable data={historicalData} />
                                 </>
                             )}
                         </div>

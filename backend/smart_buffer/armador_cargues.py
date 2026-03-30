@@ -496,7 +496,7 @@ def cargar_definiciones_bd() -> list:
         cargues_inactivos = set()
         if "Estado_uso" in df_estandar.columns:
             inactivos = df_estandar[
-                df_estandar["Estado_uso"].astype(str).str.upper() == "INACTIVO"
+                df_estandar["Estado_uso"].astype(str).str.contains("INACTIVO", case=False, na=False)
             ]
             cargues_inactivos = set(inactivos["ID_Cargue"].unique())
 
