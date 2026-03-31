@@ -395,11 +395,33 @@ export default function Auditor() {
             }
         }
 
-        navigator.clipboard.writeText(report).then(() => {
+        // Intenta usar Clipboard API primero (HTTPS/localhost), fallback a método antiguo (HTTP)
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(report).then(() => {
+                alert('Reporte copiado al portapapeles')
+            }).catch(err => {
+                copyToClipboardFallback(report)
+            })
+        } else {
+            copyToClipboardFallback(report)
+        }
+    }
+
+    const copyToClipboardFallback = (text: string) => {
+        const textarea = document.createElement('textarea')
+        textarea.value = text
+        textarea.style.position = 'fixed'
+        textarea.style.opacity = '0'
+        document.body.appendChild(textarea)
+        textarea.select()
+        try {
+            document.execCommand('copy')
             alert('Reporte copiado al portapapeles')
-        }).catch(err => {
+        } catch (err) {
             alert('Error copiando al portapapeles: ' + err)
-        })
+        } finally {
+            document.body.removeChild(textarea)
+        }
     }
 
     const exportToExcel = (data: any[], fileName: string) => {
