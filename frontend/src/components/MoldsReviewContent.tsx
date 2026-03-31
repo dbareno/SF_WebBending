@@ -34,6 +34,7 @@ export interface MoldData {
   ultimoUsoNivel: 'ALTO' | 'BAJO';
   ubicacion?: string | null;
   puesto?: string | null;
+  lote?: string | null;
 }
 
 // --- Helper Functions ---
@@ -88,6 +89,7 @@ export function MoldsReviewContent({ onClose, onDataLoaded, isEmbedded = false }
       'Versión':        item.version,
       'Pieza':          item.pieza,
       'Repetición':     item.repeticion,
+      'Componente':     item.lote      ?? '—',
       'Ubicación':      item.ubicacion ?? '—',
       'Puesto':         item.puesto    ?? '—',
       'Usos':           item.cantidadUsos,
@@ -104,7 +106,7 @@ export function MoldsReviewContent({ onClose, onDataLoaded, isEmbedded = false }
     // Ancho de columnas
     ws['!cols'] = [
       { wch: 12 }, { wch: 24 }, { wch: 8 }, { wch: 8 }, { wch: 8 },
-      { wch: 18 }, { wch: 18 }, { wch: 7 }, { wch: 7 }, { wch: 12 },
+      { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 7 }, { wch: 7 }, { wch: 12 },
       { wch: 26 }, { wch: 12 }, { wch: 18 }, { wch: 18 },
     ];
 
@@ -367,7 +369,14 @@ export function MoldsReviewContent({ onClose, onDataLoaded, isEmbedded = false }
                     </td>
 
                     <td className="px-5 py-4 text-center">
-                      <StatusBadge status={status as any} />
+                      <div className="flex flex-col items-center gap-1">
+                        <StatusBadge status={status as any} />
+                        {item.lote && (
+                          <span className="text-[10px] text-gray-400 leading-tight max-w-[100px] truncate" title={item.lote}>
+                            {item.lote}
+                          </span>
+                        )}
+                      </div>
                     </td>
                     
                     <td className="px-5 py-4 text-center">

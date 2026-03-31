@@ -63,6 +63,9 @@ class MoldData(BaseModel):
     ubicacion: Optional[str] = None
     puesto: Optional[str] = None
 
+    # Componente / Lote (Orden del último uso en historial)
+    lote: Optional[str] = None
+
 
 def fetch_dataframe(query: str, db_config, name: str) -> pd.DataFrame:
     """Ejecuta una consulta SQL y retorna un DataFrame usando SQLAlchemy"""
@@ -221,6 +224,7 @@ def get_molds_data() -> List[MoldData]:
             LTRIM(RTRIM(Repeticion)) AS Repeticion,
             Ubicacion,
             Puesto,
+            Lote,
             ROW_NUMBER() OVER (
                 PARTITION BY
                     TRY_CAST(CodMolde AS INT),
@@ -232,7 +236,7 @@ def get_molds_data() -> List[MoldData]:
         FROM AppControlInventarios_RegistroInventario
         WHERE LTRIM(RTRIM(TIPO)) = 'M'
     )
-    SELECT CodMoldeNorm, VersionNorm, PiezaNorm, Repeticion, Ubicacion, Puesto
+    SELECT CodMoldeNorm, VersionNorm, PiezaNorm, Repeticion, Ubicacion, Puesto, Lote
     FROM InventarioRanked
     WHERE rn = 1
     """
@@ -300,7 +304,7 @@ def get_molds_data() -> List[MoldData]:
 
             df_mto = pd.merge(
                 df_mto,
-                df_inv_unique[['_JoinKey', 'Ubicacion', 'Puesto']],
+                df_inv_unique[['_JoinKey', 'Ubicacion', 'Puesto', 'Lote']],
                 on='_JoinKey',
                 how='left'
             )
@@ -309,13 +313,15 @@ def get_molds_data() -> List[MoldData]:
                 f"Moldes con ubicación: {df_mto['Ubicacion'].notna().sum()}/{len(df_mto)}"
             )
         else:
-            system_logger.warning("RegistroInventario vacío o tabla no encontrada. Ubicación/Puesto = None.")
+            system_logger.warning("RegistroInventario vacío o tabla no encontrada. Ubicación/Puesto/Lote = None.")
             df_mto['Ubicacion'] = None
             df_mto['Puesto']    = None
+            df_mto['Lote']      = None
     except Exception as e:
-        system_logger.error(f"Error en cruce RegistroInventario (no crítico): {e}. Ubicación/Puesto = None.")
+        system_logger.error(f"Error en cruce RegistroInventario (no crítico): {e}. Ubicación/Puesto/Lote = None.")
         df_mto['Ubicacion'] = None
         df_mto['Puesto']    = None
+        df_mto['Lote']      = None
 
     # Join Historial con Consulta1 (Para obtener ZFER)
     df_hist = pd.merge(df_hist, df_cons1, left_on='Orden', right_on='ORDEN', how='left')
@@ -431,9 +437,10 @@ def get_molds_data() -> List[MoldData]:
         fecha_mant_str = fecha_mant.strftime('%Y-%m-%d %H:%M') if pd.notnull(fecha_mant) else None
         ultima_fecha_str = ultima_fecha.strftime('%Y-%m-%d %H:%M') if pd.notnull(ultima_fecha) else None
         
-        # Recuperar Ubicacion / Puesto del JOIN (puede ser NaN si no hubo coincidencia)
+        # Recuperar Ubicacion / Puesto / Lote del JOIN (puede ser NaN si no hubo coincidencia)
         _ubicacion = row.get('Ubicacion')
         _puesto    = row.get('Puesto')
+        _lote      = row.get('Lote')
 
         resultados.append(MoldData(
             codHer=cod_her_orig,
@@ -453,6 +460,7 @@ def get_molds_data() -> List[MoldData]:
             ultimoUsoNivel=ultimo_uso_nivel,
             ubicacion=str(_ubicacion) if pd.notnull(_ubicacion) else None,
             puesto=str(_puesto) if pd.notnull(_puesto) else None,
+            lote=str(_lote).strip() if pd.notnull(_lote) and str(_lote).strip() not in ('', 'nan') else None,
         ))
 
     return resultados
