@@ -81,14 +81,14 @@ def cargar_piezas_complejas() -> pd.DataFrame:
         df = df[df["Pieza"].astype(str).str.len() > 0]
         df = df.reset_index(drop=True)
 
-        print(f"   ✅ Piezas_complejas.xlsx: {len(df)} filas cargadas")
+        print(f"   [OK] Piezas_complejas.xlsx: {len(df)} filas cargadas")
         return df
 
     except FileNotFoundError:
-        print(f"   ⚠️  Piezas_complejas.xlsx no encontrado en: {PIEZAS_COMPLEJAS_PATH}")
+        print(f"   [!]  Piezas_complejas.xlsx no encontrado en: {PIEZAS_COMPLEJAS_PATH}")
         return pd.DataFrame()
     except Exception as e:
-        print(f"   ⚠️  Error al cargar Piezas_complejas.xlsx: {e}")
+        print(f"   [!]  Error al cargar Piezas_complejas.xlsx: {e}")
         return pd.DataFrame()
 
 

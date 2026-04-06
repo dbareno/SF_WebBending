@@ -54,16 +54,27 @@ START_CLEAN_IsabelaAlo.bat
 # Debug / dev scripts (no son parte del sistema productivo)
 scripts/debug/
 backend/test_shifts.py
+check_excel_dates.py
+check_real_db.py
+
+# Output / log files de debug en raíz
+err.txt
+out.txt
+final_res.txt
+test_out.txt
+error.log
+*.log
 backend/smart_buffer/xlsx_db/Control Cargue Herramentales.xlsx
 backend/smart_buffer/xlsx_db/SF_Cargue_SAP_Hornos_TEST.xlsx
 backend/tmp_endpoint.py
 test_historical_shifts.py
 test_service.py
 test_zfer_niv.py
-backend/smart_buffer/xlsx_db/Control Cargue Herramentales.xlsx
-backend/smart_buffer/xlsx_db/Control Cargue Herramentales.xlsx
-backend/smart_buffer/xlsx_db/Control Cargue Herramentales.xlsx
 diag_output.txt
 direct_diag.txt
 frontend/tsc_output.txt
-/backend/smart_buffer/xlsx_db
+
+# xlsx_db: Archivos dinámicos/runtime (NO versionar — se generan en ejecución)
+backend/smart_buffer/xlsx_db/Rechazos_Buffer.xlsx
+backend/smart_buffer/xlsx_db/Historial_Decisiones_Cargues.xlsx
+backend/smart_buffer/xlsx_db/molds_cache.json
