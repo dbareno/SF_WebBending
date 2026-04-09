@@ -92,6 +92,24 @@ class DatabaseService:
             self.logger.error(f"Error ejecutando query en {config.DB}: {e}")
             raise
     
+    def execute_non_query(
+        self,
+        query: str,
+        config: SQLServerConfig,
+        params: Optional[Dict] = None
+    ) -> int:
+        """
+        Ejecuta query de modificación (INSERT, UPDATE, DELETE) y retorna filas afectadas
+        """
+        try:
+            with self._get_connection(config) as conn:
+                result = conn.execute(text(query), parameters=params) if params else conn.execute(text(query))
+                self.logger.info(f"Modificación ejecutada en {config.DB}: {result.rowcount} filas afectadas")
+                return result.rowcount
+        except Exception as e:
+            self.logger.error(f"Error ejecutando modificación en {config.DB}: {e}")
+            raise
+    
     # ========== CICLOS TÉRMICOS ==========
     
     def get_thermal_cycles(

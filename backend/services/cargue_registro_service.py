@@ -47,6 +47,10 @@ CARGUE_COLUMNS = [
     "Masa",
     "Masa_total",
     "Set_area",
+    "Validador",
+    "Resultado_Cargue",
+    "Estado_final",
+    "Razon_Ajuste",
 ]
 
 # ─── Mapeo Reverso Hornos ─────────────────────────────────────────────────────
@@ -201,7 +205,7 @@ def registrar_cargue(
             0, # Cargado_SAP
             fecha_str, # Fecha_cargue_PowerAPP
             None, # Fecha_Cargue_SAP
-            "", # Razon
+            "Web SmartBending", # Razon
             800, # Operacion
             str(pieza.get("posicion", "")),
             horno_largo,
@@ -211,15 +215,20 @@ def registrar_cargue(
             cargue_unico,
             masa_p,
             masa_total,
-            float(pieza.get("set_area", 0.0))
+            float(pieza.get("set_area", 0.0)),
+            0,     # Validador
+            0,     # Resultado_Cargue
+            0 if horno_largo == "01-HCV002" else 1, # Estado_final
+            None   # Razon_Ajuste
         ))
 
     insert_query = """
     INSERT INTO dbo.SF_Cargue_SAP_Hornos (
         Orden, Id_operario, Cargado_SAP, Fecha_cargue_PowerAPP, Fecha_Cargue_SAP, 
         Razon, Operacion, Posicion, Horno, Molde, Repeticion, Tipo_Cargue, 
-        Cargue_Unico, Masa, Masa_total, Set_area
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        Cargue_Unico, Masa, Masa_total, Set_area, 
+        Validador, Resultado_Cargue, Estado_final, Razon_Ajuste
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """
 
     try:

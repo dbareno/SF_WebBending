@@ -17,6 +17,9 @@ from backend.agents.orchestrator_agent import get_orchestrator
 from backend.agents.production_agent import get_production_agent
 
 
+import asyncio
+from backend.smart_buffer.orquestador_validacion import iniciar_ciclo_validacion
+
 # Lifecycle management
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -31,12 +34,16 @@ async def lifespan(app: FastAPI):
     # Registrar agentes en orchestrator
     orchestrator.register_agent('production', production)
     
+    # Activar ciclo automático de validación de cargues
+    tarea_validacion = asyncio.create_task(iniciar_ciclo_validacion())
+    
     system_logger.info("✓ Sistema inicializado correctamente")
     
     yield
     
     # Shutdown
     system_logger.info("Deteniendo sistema...")
+    tarea_validacion.cancel()
     orchestrator.stop()
 
 

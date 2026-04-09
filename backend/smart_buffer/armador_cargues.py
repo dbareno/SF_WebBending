@@ -52,6 +52,9 @@ from backend.smart_buffer.prioridad_piezas import (
     calcular_disponibilidad_molde,
 )
 
+# ── Motor de Reglas de Negocio ────────────────────────────────────────────────
+from backend.smart_buffer.motor.reglas_negocio import motor_reglas
+
 # ── Piezas complejas ──────────────────────────────────────────────────────────
 from backend.smart_buffer.piezas_complejas import (
     cargar_piezas_complejas,
@@ -273,13 +276,14 @@ class InstanciaCargue:
         if tipos_permitidos and codigo_pieza not in tipos_permitidos:
             return False
 
-        # 2. Restricción Boon Edam
-        if self.es_cargue_boon_edam_restriccion:
-            if codigo_pieza in {"41", "42", "43"} and not pieza.es_boon_edam():
-                return False
+        # 2. Restricción Boon Edam -> Migrado al Motor de Reglas (ReglaBoonEdam)
 
-        # 3 & 4. Composición y nivel (sistema híbrido)
+        # 3 & 4. Lógica de negocio mediante sistema híbrido (Excel + Motor Python)
+        
+        # A. Validador base (Configurable en Excel)
+        usar_fallback = True
         if VALIDADOR_RESTRICCIONES:
+            usar_fallback = False
             pieza_comp = pieza.obtener_tipo_composicion()
 
             if self.tipo_composicion:
@@ -304,78 +308,11 @@ class InstanciaCargue:
             ):
                 return False
 
-        else:
-            # Lógica hardcodeada de respaldo
-            nuevo_tipo_comp = pieza.obtener_tipo_composicion()
-            if self.tipo_composicion is not None:
-                if self.tipo_composicion != nuevo_tipo_comp:
-                    return False
-
-            if pieza.nivel_agp in {5, 6, 7}:
-                if any(n != pieza.nivel_agp for n in self.niveles_presentes):
-                    return False
-            elif self.niveles_presentes:
-                if any(n in {5, 6, 7} for n in self.niveles_presentes):
-                    return False
-
-        # 5. Restricción Benteler
-        es_benteler = bool(pieza.cliente and "BENTELER" in pieza.cliente.upper())
-        if self.cliente_benteler:
-            if not es_benteler or pieza.vehiculo != self.vehiculo_benteler:
-                return False
-        elif self.piezas_asignadas and es_benteler:
+        # B. Motor de Reglas de Negocio en Python (Evalúa TODAS las restricciones duras y/o el fallback)
+        valido, motivo = motor_reglas.evaluar_pieza(pieza, self, posicion, usar_fallback_excel=usar_fallback)
+        if not valido:
+            pieza.motivo_no_asignado = motivo
             return False
-
-        # 6. REGLA DE NEGOCIO: X5 ESTRICTO (Vehiculo + Cliente específico)
-        es_x5 = False
-        if (pieza.vehiculo and "BMW X5" in str(pieza.vehiculo).upper() and 
-            pieza.cliente and "BENTELER DE MEXICO SA DE CV" in str(pieza.cliente).upper()):
-            es_x5 = True
-            
-        if es_x5:
-            # Regla 6a: PBS (Windshield)
-            if "WINDSHIELD" in pieza.tipo_pieza_completo.upper() or "PANORAMICO" in pieza.tipo_pieza_completo.upper():
-                # Solo Cargue Tipo 3
-                if self.definicion.id_cargue != 3:
-                    return False
-                # Solo hornos h2 o s1
-                if self.horno not in {"h2", "s1"}:
-                    return False
-            
-            # Regla 6b: Laterales (Todo lo que no sea PBS)
-            else:
-                # Solo Cargue Tipo 7 u 8
-                if self.definicion.id_cargue not in {7, 8}:
-                    return False
-                # Solo horno h2
-                if self.horno != "h2":
-                    return False
-
-        # 7. Regla de negocio H9: Únicamente parabrisas y posteriores (WINDSHIELD, BACKLITE) de Nivel 3
-        if self.horno == "h9":
-            tipo_upper = pieza.tipo_pieza_completo.upper()
-            if pieza.nivel_agp != 3:
-                return False
-            if "WINDSHIELD" not in tipo_upper and "BACKLITE" not in tipo_upper:
-                return False
-
-        # 8. Regla de negocio ESPESORES en h2 (Parabrisas)
-        if self.horno == "h2" and "WINDSHIELD" in pieza.tipo_pieza_completo.upper():
-            if pieza.espesores and pd.notna(pieza.espesores):
-                lista_espesores = [e.strip() for e in str(pieza.espesores).split(",")]
-                
-                # Contar cuántos cristales de 10 y de 12 tiene (considerando posibles decimales .0 o ,0)
-                count_10 = sum(1 for e in lista_espesores if e.startswith("10") and e in ("10", "10.0", "10,0"))
-                count_12 = sum(1 for e in lista_espesores if e.startswith("12") and e in ("12", "12.0", "12,0"))
-                
-                if count_12 >= 1:
-                    pieza.motivo_no_asignado = "Restricción espesor: PBS con cristal 12mm no puede ir en h2"
-                    return False
-                    
-                if count_10 >= 2:
-                    if len(self.definicion.posiciones_config) != 1:
-                        pieza.motivo_no_asignado = "Restricción espesor: PBS con 2 cristales de 10mm en h2 debe ir Solo (cargue 1 pos)"
-                        return False
 
         # 9. Restricción dinámica de disponibilidad de Moldes (Global e Intra-cargue)
         # Una pieza no puede asignarse si el inventario global reporta 0 moldes disponibles

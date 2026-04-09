@@ -99,13 +99,39 @@ from backend.smart_buffer.piezas_complejas import (
 )
 from backend.config import db_configs
 
+# ── Logger de depuracion (solo fase de pruebas) ───────────────────────────────
+try:
+    from backend.smart_buffer.validacion_logger import trace_regla as _tr, limpiar_traza as _limpiar
+except ImportError:
+    def _tr(*a, **k): pass     # no-op si el modulo no existe
+    def _limpiar(): pass
+
 
 # ============================================================================
 # CONSTANTES
 # ============================================================================
 
-# Mapeo inverso: nombre BD largo → código corto ("01-HCV002" → "h2")
-_MAPEO_INVERSO_HORNOS: dict = {v: k for k, v in MAPEO_HORNOS.items()}
+# MAPEO_HORNOS (de armador_cargues) tiene formato: {nombre_BD -> codigo_corto}
+# Ej: {"01-HCV001": "h1", "01-HCV002": "h2", ...}
+# Lo usamos directamente para convertir el valor del Excel al codigo corto.
+# El inverso (codigo_corto -> nombre_BD) queda disponible para mensajes de error.
+_CODIGOS_HORNOS_VALIDOS: set  = set(MAPEO_HORNOS.values())  # {"h1","h2","s1",...}
+_NOMBRES_BD_HORNOS: set       = set(MAPEO_HORNOS.keys())    # {"01-HCV001",...}
+
+
+def _normalizar_horno(horno_raw: str) -> str:
+    """
+    Convierte el nombre de horno al codigo corto que usa el validador.
+    Admite ambas formas:
+      - Nombre BD largo : '01-HCV002'  -> 'h2'
+      - Codigo corto    : 'h2'         -> 'h2'  (ya normalizado)
+    """
+    h = horno_raw.strip()
+    if h in MAPEO_HORNOS:
+        return MAPEO_HORNOS[h]          # nombre BD -> codigo corto
+    if h in _CODIGOS_HORNOS_VALIDOS:
+        return h                         # ya es codigo corto
+    return h                             # desconocido, lo devuelve tal cual
 
 # IDs de cargues exclusivos de Boon Edam
 _CARGUES_BOON_EDAM: set = {11, 12, 32, 33, 34}
@@ -237,7 +263,100 @@ def _enriquecer_piezas(ordenes: list) -> dict:
     except Exception as e:
         print(f"   [Validador] [!]  VW_PRIORIDAD_HORNOS: {e}")
 
-    # ── 2. TCAL_CALENDARIO → CodVehiculo ─────────────────────────────────────
+    # ── 1b. Fallback TCAL para registros historicos ───────────────────────────
+    # Dado que VW_PRIORIDAD_HORNOS es una vista que ya trae unicamente el inventario
+    # vivo de empalme, los registros pasados/historicos no se encontraran alli.
+    # Por eso se hace este primer fallback a la tabla cruda TCAL.
+    ordenes_sin_datos = [o for o, d in resultado.items() if not d.get("TipoPieza")]
+    if ordenes_sin_datos:
+        ords_fb = "', '".join(ordenes_sin_datos)
+        query_tcal_fb = f"""
+            SELECT
+                CAST([Orden] AS VARCHAR(50)) AS Orden,
+                MAX([ZFER])          AS ZFER,
+                MAX([TipoPieza])     AS TipoPieza,
+                MAX([CodTipoPieza])  AS CodTipoPieza,
+                MAX([NivelAGP])      AS NivelAGP,
+                MAX([Cliente])       AS Cliente,
+                MAX([Vehiculo])      AS Vehiculo,
+                MAX([Alto])          AS Alto,
+                MAX([Largo])         AS Largo,
+                MAX([MoldeCurvado])  AS MoldeCurvado,
+                MAX([CodVehiculo])   AS CodVehiculo
+            FROM [dbo].[TCAL_CALENDARIO_COLOMBIA_DIRECT]
+            WHERE CAST([Orden] AS VARCHAR(50)) IN ('{ords_fb}')
+            GROUP BY [Orden]
+        """
+        try:
+            df_fb = _exec_sql(query_tcal_fb, db_configs.calendario)
+            if df_fb is not None and not df_fb.empty:
+                df_fb["Orden"] = df_fb["Orden"].astype(str).str.strip()
+                for _, row in df_fb.iterrows():
+                    orden = row["Orden"]
+                    if orden in resultado:
+                        resultado[orden].update({
+                            "ZFER":         str(row.get("ZFER", "") or "").strip(),
+                            "TipoPieza":    str(row.get("TipoPieza", "") or "").upper().strip(),
+                            "CodTipoPieza": _normalizar_cod_tipo(row.get("CodTipoPieza")),
+                            "NivelAGP":     _to_int(row.get("NivelAGP")),
+                            "Cliente":      str(row.get("Cliente", "") or "").upper().strip(),
+                            "Vehiculo":     str(row.get("Vehiculo", "") or "").upper().strip(),
+                            "Alto":         _to_float(row.get("Alto")),
+                            "Largo":        _to_float(row.get("Largo")),
+                            "MoldeCurvado": str(row.get("MoldeCurvado", "") or "").strip(),
+                            "CodVehiculo":  _limpiar_cod_veh(row.get("CodVehiculo")),
+                        })
+                print(f"   [Validador] Fallback TCAL: {len(df_fb)} orden(es) enriquecida(s).")
+        except Exception as e:
+            print(f"   [Validador] [!]  Fallback TCAL_CALENDARIO: {e}")
+
+    # ── 1c. Fallback VW_CAMBIOESTADO (registros muy antiguos) ────────────────
+    ordenes_sin_datos = [o for o, d in resultado.items() if not d.get("TipoPieza")]
+    if ordenes_sin_datos:
+        ords_fb2 = "', '".join(ordenes_sin_datos)
+        query_ce = f"""
+            SELECT
+                CAST([ORDEN] AS VARCHAR(50)) AS Orden,
+                MAX([ZFER]) AS ZFER,
+                MAX(CAST([PartName] AS VARCHAR(255))) AS TipoPieza,
+                MAX(CAST([PartCod] AS VARCHAR(255))) AS CodTipoPieza,
+                MAX([AGPLevel]) AS NivelAGP,
+                MAX([DESC_CLIENTE]) AS Cliente,
+                MAX([VehModel]) AS Vehiculo,
+                MAX([LONGITUD]) AS Largo,
+                MAX([ALTURA]) AS Alto
+            FROM [dbo].[VW_CAMBIOESTADO] WITH (NOLOCK)
+            WHERE CAST([ORDEN] AS VARCHAR(50)) IN ('{ords_fb2}')
+              AND [TIPO_NOTIF] = 'APROBADO'
+            GROUP BY [ORDEN]
+        """
+        try:
+            df_ce = _exec_sql(query_ce, db_configs.comercial)
+            if df_ce is not None and not df_ce.empty:
+                df_ce["Orden"] = df_ce["Orden"].astype(str).str.strip()
+                count = 0
+                for _, row in df_ce.iterrows():
+                    orden = row["Orden"]
+                    if orden in resultado:
+                        tipo_p = str(row.get("TipoPieza", "") or "").upper().strip()
+                        cod_tipo = _normalizar_cod_tipo(row.get("CodTipoPieza"))
+                        resultado[orden].update({
+                            "ZFER":         str(row.get("ZFER", "") or "").strip(),
+                            "TipoPieza":    tipo_p,
+                            "CodTipoPieza": cod_tipo,
+                            "NivelAGP":     _to_int(row.get("NivelAGP")),
+                            "Cliente":      str(row.get("Cliente", "") or "").upper().strip(),
+                            "Vehiculo":     str(row.get("Vehiculo", "") or "").upper().strip(),
+                            "Alto":         _to_float(row.get("Alto")),
+                            "Largo":        _to_float(row.get("Largo")),
+                        })
+                        count += 1
+                if count > 0:
+                    print(f"   [Validador] Fallback VW_CAMBIOESTADO: {count} orden(es) enriquecida(s).")
+        except Exception as e:
+            print(f"   [Validador] [!]  Fallback VW_CAMBIOESTADO: {e}")
+
+    # ── 2. TCAL_CALENDARIO -> CodVehiculo (para los que ya se enriquecieron) ──
     query_cod_veh = f"""
         SELECT CAST([Orden] AS VARCHAR(50)) AS Orden,
                MAX([CodVehiculo]) AS CodVehiculo
@@ -349,10 +468,6 @@ def _extraer_id_cargue(tipo_cargue_str: str) -> Optional[int]:
     return int(m.group()) if m else None
 
 
-def _normalizar_horno(horno_raw: str) -> str:
-    """Convierte nombre largo ('01-HCV002') o corto ('h2') a código corto."""
-    codigo = _MAPEO_INVERSO_HORNOS.get(horno_raw.strip(), horno_raw.strip())
-    return codigo
 
 
 # ============================================================================
@@ -360,28 +475,73 @@ def _normalizar_horno(horno_raw: str) -> str:
 # ============================================================================
 
 def _frente_vacio() -> dict:
-    return {"ok": True, "fallos": [], "advertencias": [], "info": []}
+    return {
+        "ok":              True,
+        "fallos":          [],
+        "fallos_por_orden": {},  # {orden: [razones]}
+        "fallos_grupo":    [],   # razones que bloquean TODO el cargue (R12, R16)
+        "advertencias":    [],
+        "info":            [],
+    }
 
 
-def _falla_en(frente: dict, msg: str) -> None:
+# ── Helpers de fallo con granularidad ────────────────────────────────────────
+
+def _falla_pieza(frente: dict, orden: str, msg: str) -> None:
+    """Fallo atribuible a UNA pieza específica (R01, R08, R09, R10, R11, R13, R14...)."""
     frente["ok"] = False
     frente["fallos"].append(msg)
+    frente["fallos_por_orden"].setdefault(str(orden), []).append(msg)
+
+
+def _falla_grupo(frente: dict, ordenes: list, msg: str) -> None:
+    """Fallo inter-pieza que marca las órdenes implicadas (R03, R04, R05, R15)."""
+    frente["ok"] = False
+    frente["fallos"].append(msg)
+    for o in ordenes:
+        frente["fallos_por_orden"].setdefault(str(o), []).append(msg)
+
+
+def _falla_todos(frente: dict, filas: list, msg: str) -> None:
+    """Fallo que bloquea el cargue completo (R12, R16): todas las piezas reciben la falla."""
+    frente["ok"] = False
+    frente["fallos"].append(msg)
+    frente["fallos_grupo"].append(msg)
+    for fila in filas:
+        orden = str(fila.get("Orden", "")).strip()
+        if orden:
+            frente["fallos_por_orden"].setdefault(orden, []).append(msg)
+
+
+# Alias legacy (no debe usarse en código nuevo, pero protege si queda alguna llamada)
+_falla_en = _falla_pieza  # pragma: no cover
 
 
 def _build_resultado(frentes: dict, alertas: list, advertencias: list, info: list) -> dict:
     es_apto = len(alertas) == 0
     if es_apto:
-        resumen = "OK Cargue APROBADO — todos los frentes de validación superados."
+        resumen = "OK Cargue APROBADO — todos los frentes de validacion superados."
     else:
         fallidos = [k for k, v in frentes.items() if not v["ok"]]
         resumen  = f"ERROR Cargue RECHAZADO — fallo(s) en frente(s): {', '.join(fallidos)}."
+
+    # Acumular fallos_por_orden de todos los frentes
+    fallos_por_orden_global: dict = {}
+    fallos_grupo_global: list = []
+    for f in frentes.values():
+        for orden, razones in f.get("fallos_por_orden", {}).items():
+            fallos_por_orden_global.setdefault(orden, []).extend(razones)
+        fallos_grupo_global.extend(f.get("fallos_grupo", []))
+
     return {
-        "es_apto":      es_apto,
-        "resumen":      resumen,
-        "frentes":      frentes,
-        "alertas":      alertas,
-        "advertencias": advertencias,
-        "info":         info,
+        "es_apto":          es_apto,
+        "resumen":          resumen,
+        "frentes":          frentes,
+        "alertas":          alertas,
+        "advertencias":     advertencias,
+        "info":             info,
+        "fallos_por_orden": fallos_por_orden_global,  # {orden: [razones]}
+        "fallos_grupo":     fallos_grupo_global,       # razones que bloquean todos
     }
 
 
@@ -411,21 +571,31 @@ def _validar_frente_horno(
     frente = _frente_vacio()
     def_por_id             = ref["def_por_id"]
     posiciones_del_cargue  = len(filas)
+    ordenes_grupo = [str(f.get("Orden", "")).strip() for f in filas]
 
     # R12: Horno compatible con el tipo de cargue
     if id_cargue in def_por_id:
         hornos_validos = def_por_id[id_cargue].hornos_compatibles
-        if hornos_validos and horno_codigo not in hornos_validos:
-            _falla_en(
-                frente,
+        pasa_r12 = not hornos_validos or horno_codigo in hornos_validos
+        _tr(ordenes_grupo, "R12", "Horno del cargue vs hornos validos del Tipo de Cargue",
+            {"horno_cargue": horno_codigo,
+             "hornos_validos_tipo_cargue": hornos_validos or "cualquiera",
+             "id_tipo_cargue": id_cargue},
+            aplica=True, resultado=pasa_r12)
+        if not pasa_r12:
+            _falla_todos(
+                frente, filas,
                 f"R12 — El horno '{horno_codigo}' no es compatible con el Tipo de Cargue {id_cargue}. "
-                f"Hornos válidos para este tipo: {hornos_validos}.",
+                f"Hornos validos para este tipo: {hornos_validos}.",
             )
     else:
-        _falla_en(
-            frente,
+        _tr(ordenes_grupo, "R12", "Horno del cargue vs hornos validos del Tipo de Cargue",
+            {"id_tipo_cargue": id_cargue, "en_Cargues_BD": False},
+            aplica=True, resultado=False)
+        _falla_todos(
+            frente, filas,
             f"R12 — El Tipo de Cargue {id_cargue} no existe en Cargues_BD.xlsx "
-            f"o está marcado como INACTIVO (no se puede continuar la validación de horno).",
+            f"o esta marcado como INACTIVO (no se puede continuar la validacion de horno).",
         )
         return frente
 
@@ -438,66 +608,116 @@ def _validar_frente_horno(
         composicion = _obtener_composicion(datos["TIPOS_CONCAT"])
         espesores   = _extraer_espesores(datos["ESPESORES_CONCAT"])
 
-        # R13: Override de horno por ZFER (mayor prioridad que reglas generales)
-        if zfer and zfer in override_map:
-            ov    = override_map[zfer]
+        # R13: Override de horno por ZFER
+        en_override = bool(zfer and zfer in override_map)
+        if en_override:
+            ov        = override_map[zfer]
             hornos_ov = [h for h in [ov.get("primer"), ov.get("segundo")] if h]
-            if hornos_ov and horno_codigo not in hornos_ov:
-                _falla_en(
-                    frente,
-                    f"R13 — Orden {orden} (ZFER {zfer}): el ZFER tiene asignación manual de hornos "
-                    f"en CAL_App_HornosPorZFER → {hornos_ov}, pero el cargue está en '{horno_codigo}'.",
+            pasa_r13  = not hornos_ov or horno_codigo in hornos_ov
+            _tr([orden], "R13", "Horno actual vs hornos asignados al ZFER (override manual)",
+                {"zfer": zfer, "hornos_asignados_zfer": hornos_ov,
+                 "horno_actual": horno_codigo},
+                aplica=True, resultado=pasa_r13)
+            if not pasa_r13:
+                _falla_pieza(
+                    frente, orden,
+                    f"R13 — (ZFER {zfer}): el ZFER tiene asignacion manual de hornos "
+                    f"en CAL_App_HornosPorZFER ({hornos_ov}), pero el cargue esta en '{horno_codigo}'.",
                 )
+        else:
+            _tr([orden], "R13", "Horno actual vs hornos asignados al ZFER (override manual)",
+                {"zfer": zfer or "sin_ZFER", "en_override_map": False},
+                aplica=False, resultado=True)
 
-        # BORO: composición CON_BORO requiere horno específico
-        if composicion == "CON_BORO" and horno_codigo not in _HORNOS_BORO:
-            _falla_en(
-                frente,
-                f"R03/BORO — Orden {orden}: la pieza contiene vidrio Borosilicato (BORO) "
-                f"y el horno '{horno_codigo}' no está habilitado para BORO. "
-                f"Hornos válidos para BORO: {sorted(_HORNOS_BORO)}.",
+        # BORO: pieza con composicion CON_BORO en horno no habilitado
+        es_boro  = composicion == "CON_BORO"
+        pasa_boro = not es_boro or horno_codigo in _HORNOS_BORO
+        _tr([orden], "BORO", "Pieza BORO: horno actual vs hornos habilitados para BORO",
+            {"composicion_pieza": composicion,
+             "horno_actual": horno_codigo,
+             "hornos_habilitados_BORO": sorted(_HORNOS_BORO)},
+            aplica=es_boro, resultado=pasa_boro)
+        if not pasa_boro:
+            _falla_pieza(
+                frente, orden,
+                f"R03/BORO — la pieza contiene vidrio Borosilicato (BORO) "
+                f"y el horno '{horno_codigo}' no esta habilitado para BORO. "
+                f"Hornos validos para BORO: {sorted(_HORNOS_BORO)}.",
             )
 
-        # R08: H9 exclusivo
-        if horno_codigo == "h9":
-            if nivel_agp != 3:
-                _falla_en(
-                    frente,
-                    f"R08 — Orden {orden}: el horno H9 solo acepta piezas de Nivel AGP = 3, "
+        # R08: H9 exclusivo solo Nivel 3 + WINDSHIELD/BACKLITE
+        aplica_r08   = horno_codigo == "h9"
+        pasa_r08_niv = nivel_agp == 3
+        pasa_r08_tip = "WINDSHIELD" in tipo_pieza or "BACKLITE" in tipo_pieza
+        _tr([orden], "R08", "H9: Nivel AGP de la pieza vs nivel requerido (3) / tipo de pieza",
+            {"condicion_aplica": "horno==h9",
+             "horno_actual": horno_codigo,
+             "nivel_agp_pieza": nivel_agp, "nivel_requerido_h9": 3,
+             "tipo_pieza": tipo_pieza, "tipos_ok_h9": "WINDSHIELD o BACKLITE"},
+            aplica=aplica_r08, resultado=pasa_r08_niv and pasa_r08_tip)
+        if aplica_r08:
+            if not pasa_r08_niv:
+                _falla_pieza(
+                    frente, orden,
+                    f"R08 — el horno H9 solo acepta piezas de Nivel AGP = 3, "
                     f"pero esta pieza es Nivel {nivel_agp}.",
                 )
-            if "WINDSHIELD" not in tipo_pieza and "BACKLITE" not in tipo_pieza:
-                _falla_en(
-                    frente,
-                    f"R08 — Orden {orden}: el horno H9 solo acepta tipos WINDSHIELD o BACKLITE, "
+            if not pasa_r08_tip:
+                _falla_pieza(
+                    frente, orden,
+                    f"R08 — el horno H9 solo acepta tipos WINDSHIELD o BACKLITE, "
                     f"pero el tipo de pieza es '{tipo_pieza}'.",
                 )
 
-        # R09 y R10: H2 + Parabrisas
-        if horno_codigo == "h2" and "WINDSHIELD" in tipo_pieza:
+        # R09 y R10: H2 + PBS
+        es_pbs = any(x in tipo_pieza for x in ("WINDSHIELD", "PARABRISA", "PBS"))
+        aplica_h2pbs = horno_codigo == "h2" and es_pbs
+        if aplica_h2pbs:
             count_12 = sum(
                 1 for e in espesores if e.startswith("12") and e in ("12", "12.0", "12,0")
             )
             count_10 = sum(
                 1 for e in espesores if e.startswith("10") and e in ("10", "10.0", "10,0")
             )
-
-            if count_12 >= 1:
-                _falla_en(
-                    frente,
-                    f"R09 — Orden {orden}: Parabrisas (PBS) con cristal de 12mm no puede "
+            pasa_r09 = count_12 < 1
+            pasa_r10 = not (count_10 >= 2 and posiciones_del_cargue > 1)
+            _tr([orden], "R09", "H2+PBS: cantidad de cristales 12mm vs maximo permitido (0)",
+                {"horno": horno_codigo, "tipo_pieza": tipo_pieza,
+                 "espesores_pieza": espesores,
+                 "count_12mm_detectados": count_12, "max_12mm_permitido": 0},
+                aplica=True, resultado=pasa_r09)
+            _tr([orden], "R10", "H2+PBS+2×10mm: solo en cargue de 1 posicion",
+                {"horno": horno_codigo, "tipo_pieza": tipo_pieza,
+                 "espesores_pieza": espesores,
+                 "count_10mm_detectados": count_10,
+                 "posiciones_cargue": posiciones_del_cargue,
+                 "max_posiciones_si_2x10": 1},
+                aplica=count_10 >= 2, resultado=pasa_r10)
+            if not pasa_r09:
+                _falla_pieza(
+                    frente, orden,
+                    f"R09 — Parabrisas (PBS) con cristal de 12mm no puede "
                     f"procesarse en el horno H2. Espesores detectados: {espesores}.",
                 )
-
-            if count_10 >= 2 and posiciones_del_cargue > 1:
-                _falla_en(
-                    frente,
-                    f"R10 — Orden {orden}: Parabrisas con 2 cristales de 10mm en H2 solo puede "
-                    f"ir en un cargue de 1 posición (Solo), pero este cargue tiene "
-                    f"{posiciones_del_cargue} posición(es). Espesores: {espesores}.",
+            if not pasa_r10:
+                _falla_pieza(
+                    frente, orden,
+                    f"R10 — Parabrisas con 2 cristales de 10mm en H2 solo puede "
+                    f"ir en un cargue de 1 posicion (Solo), pero este cargue tiene "
+                    f"{posiciones_del_cargue} posicion(es). Espesores: {espesores}.",
                 )
+        else:
+            _tr([orden], "R09", "H2+PBS: cantidad de cristales 12mm vs maximo permitido (0)",
+                {"condicion_aplica": "horno==h2 AND tipo==WINDSHIELD",
+                 "horno_actual": horno_codigo, "tipo_pieza": tipo_pieza},
+                aplica=False, resultado=True)
+            _tr([orden], "R10", "H2+PBS+2x10mm: solo en cargue de 1 posicion",
+                {"condicion_aplica": "horno==h2 AND tipo==WINDSHIELD",
+                 "horno_actual": horno_codigo, "tipo_pieza": tipo_pieza},
+                aplica=False, resultado=True)
 
     return frente
+
 
 
 # ============================================================================
@@ -524,18 +744,24 @@ def _validar_frente_compatibilidad(
     """
     frente     = _frente_vacio()
     def_por_id = ref["def_por_id"]
+    ordenes_grupo = [str(f.get("Orden", "")).strip() for f in filas]
 
-    # R16: Tipo de Cargue inactivo o inexistente
-    if id_cargue not in def_por_id:
-        _falla_en(
-            frente,
-            f"R16 — El Tipo de Cargue {id_cargue} no existe o está marcado como INACTIVO "
+    # R16: Tipo de Cargue inactivo o inexistente (falla de grupo)
+    pasa_r16 = id_cargue in def_por_id
+    _tr(ordenes_grupo, "R16", "Tipo de Cargue activo en Cargues_BD",
+        {"id_tipo_cargue": id_cargue,
+         "IDs_activos_en_BD": "(ver Cargues_BD.xlsx)"},
+        aplica=True, resultado=pasa_r16)
+    if not pasa_r16:
+        _falla_todos(
+            frente, filas,
+            f"R16 — El Tipo de Cargue {id_cargue} no existe o esta marcado como INACTIVO "
             f"en Cargues_BD.xlsx y no puede utilizarse.",
         )
-        return frente  # Sin definición no podemos continuar
+        return frente
 
     definicion       = def_por_id[id_cargue]
-    posiciones_config = definicion.posiciones_config  # {posicion → [tipos_permitidos]}
+    posiciones_config = definicion.posiciones_config
 
     for fila in filas:
         orden    = str(fila.get("Orden", "")).strip()
@@ -547,58 +773,89 @@ def _validar_frente_compatibilidad(
         vehiculo = datos["Vehiculo"]
         tipo_p   = datos["TipoPieza"]
 
-        # R01: Tipo de pieza permitido en la posición
+        # R01: Tipo de pieza permitido en la posicion
         tipos_permitidos = posiciones_config.get(posicion, [])
-        if tipos_permitidos and cod_tipo not in tipos_permitidos:
-            _falla_en(
-                frente,
-                f"R01 — Orden {orden}, Posición '{posicion}': el tipo de pieza "
-                f"'{cod_tipo}' no está permitido aquí. "
-                f"Tipos válidos para esta posición: {tipos_permitidos}.",
+        pasa_r01 = not tipos_permitidos or cod_tipo in tipos_permitidos
+        _tr([orden], "R01", "CodTipoPieza de la pieza vs tipos permitidos en la posicion del cargue",
+            {"posicion": posicion,
+             "cod_tipo_pieza": cod_tipo,
+             "tipos_permitidos_posicion": tipos_permitidos or "cualquiera",
+             "id_tipo_cargue": id_cargue},
+            aplica=bool(tipos_permitidos), resultado=pasa_r01)
+        if not pasa_r01:
+            _falla_pieza(
+                frente, orden,
+                f"R01 — Posicion '{posicion}': el tipo de pieza "
+                f"'{cod_tipo}' no esta permitido aqui. "
+                f"Tipos validos: {tipos_permitidos}.",
             )
 
         # R02: Boon Edam exclusivo
-        if id_cargue in _CARGUES_BOON_EDAM:
-            if cod_tipo in _TIPOS_BOON_EDAM and "BOON EDAM" not in cliente:
-                _falla_en(
-                    frente,
-                    f"R02 — Orden {orden}: el Tipo de Cargue {id_cargue} es exclusivo de "
-                    f"cliente Boon Edam, pero la pieza (tipo {cod_tipo}) pertenece al cliente "
-                    f"'{datos['Cliente'] or 'desconocido'}'.",
-                )
+        aplica_r02 = id_cargue in _CARGUES_BOON_EDAM and cod_tipo in _TIPOS_BOON_EDAM
+        pasa_r02 = not aplica_r02 or "BOON EDAM" in cliente
+        _tr([orden], "R02", "Cargue Boon Edam: cliente de la pieza vs cliente requerido",
+            {"id_tipo_cargue": id_cargue,
+             "cargues_boon_edam": sorted(_CARGUES_BOON_EDAM),
+             "cod_tipo_pieza": cod_tipo, "tipos_boon_edam": sorted(_TIPOS_BOON_EDAM),
+             "cliente_pieza": cliente, "cliente_requerido": "BOON EDAM"},
+            aplica=aplica_r02, resultado=pasa_r02)
+        if not pasa_r02:
+            _falla_pieza(
+                frente, orden,
+                f"R02 — el Tipo de Cargue {id_cargue} es exclusivo de "
+                f"Boon Edam, pero la pieza (tipo {cod_tipo}) es del cliente "
+                f"'{datos['Cliente'] or 'desconocido'}'.",
+            )
 
         # R06 / R07: BMW X5 Benteler
         es_x5 = "BMW X5" in vehiculo and "BENTELER DE MEXICO SA DE CV" in cliente
+        _tr([orden], "R06", "BMW X5 Benteler PBS: tipo cargue = 3, horno = h2 o s1",
+            {"condicion_aplica": "es_X5_Benteler AND es_PBS",
+             "vehiculo": vehiculo, "cliente": cliente,
+             "es_X5_Benteler": es_x5, "tipo_pieza": tipo_p,
+             "tipo_cargue_actual": id_cargue, "tipo_cargue_requerido": 3,
+             "horno_actual": horno_codigo, "hornos_requeridos": ["h2", "s1"]},
+            aplica=es_x5 and ("WINDSHIELD" in tipo_p or "PANORAMICO" in tipo_p),
+            resultado=(id_cargue == 3 and horno_codigo in {"h2", "s1"}) if es_x5 else True)
+        _tr([orden], "R07", "BMW X5 Benteler Lateral: tipo cargue = 7/8, horno = h2",
+            {"condicion_aplica": "es_X5_Benteler AND es_Lateral",
+             "vehiculo": vehiculo, "cliente": cliente,
+             "es_X5_Benteler": es_x5, "tipo_pieza": tipo_p,
+             "tipo_cargue_actual": id_cargue, "tipos_cargue_requeridos": [7, 8],
+             "horno_actual": horno_codigo, "horno_requerido": "h2"},
+            aplica=es_x5 and not ("WINDSHIELD" in tipo_p or "PANORAMICO" in tipo_p),
+            resultado=(id_cargue in {7, 8} and horno_codigo == "h2") if es_x5 else True)
         if es_x5:
             es_pbs = "WINDSHIELD" in tipo_p or "PANORAMICO" in tipo_p
             if es_pbs:
                 if id_cargue != 3:
-                    _falla_en(
-                        frente,
-                        f"R06 — Orden {orden} (BMW X5 Benteler - Parabrisas): debe ir "
-                        f"en Cargue tipo 3, pero está asignado al Cargue tipo {id_cargue}.",
+                    _falla_pieza(
+                        frente, orden,
+                        f"R06 — (BMW X5 Benteler PBS): debe ir "
+                        f"en Cargue tipo 3, pero esta en tipo {id_cargue}.",
                     )
                 if horno_codigo not in {"h2", "s1"}:
-                    _falla_en(
-                        frente,
-                        f"R06 — Orden {orden} (BMW X5 Benteler - Parabrisas): debe ir "
-                        f"en horno h2 o s1, pero está en '{horno_codigo}'.",
+                    _falla_pieza(
+                        frente, orden,
+                        f"R06 — (BMW X5 Benteler PBS): debe ir "
+                        f"en horno h2 o s1, pero esta en '{horno_codigo}'.",
                     )
             else:
                 if id_cargue not in {7, 8}:
-                    _falla_en(
-                        frente,
-                        f"R07 — Orden {orden} (BMW X5 Benteler - Lateral): debe ir "
-                        f"en Cargue tipo 7 u 8, pero está en Cargue tipo {id_cargue}.",
+                    _falla_pieza(
+                        frente, orden,
+                        f"R07 — (BMW X5 Benteler Lateral): debe ir "
+                        f"en Cargue tipo 7 u 8, pero esta en tipo {id_cargue}.",
                     )
                 if horno_codigo != "h2":
-                    _falla_en(
-                        frente,
-                        f"R07 — Orden {orden} (BMW X5 Benteler - Lateral): debe ir "
-                        f"en horno h2, pero está en '{horno_codigo}'.",
+                    _falla_pieza(
+                        frente, orden,
+                        f"R07 — (BMW X5 Benteler Lateral): debe ir "
+                        f"en horno h2, pero esta en '{horno_codigo}'.",
                     )
 
     return frente
+
 
 
 # ============================================================================
@@ -618,10 +875,11 @@ def _validar_frente_inter_piezas(
     R05: Piezas Benteler son exclusivas: mismo cliente y mismo vehículo
     """
     frente = _frente_vacio()
+    ordenes_grupo = [str(f.get("Orden", "")).strip() for f in filas]
 
     composiciones  = {}
     niveles        = {}
-    benteler_info  = {}   # {orden: vehiculo}
+    benteler_info  = {}
     no_benteler    = []
 
     for fila in filas:
@@ -641,58 +899,81 @@ def _validar_frente_inter_piezas(
         else:
             no_benteler.append(orden)
 
-    # R03: Composición mixta SL + BORO
+    # R03: Composicion mixta SL + BORO
     tipos_presentes = {c for c in composiciones.values() if c is not None}
-    if "SL_PURO" in tipos_presentes and "CON_BORO" in tipos_presentes:
+    hay_sl   = "SL_PURO" in tipos_presentes
+    hay_boro = "CON_BORO" in tipos_presentes
+    pasa_r03 = not (hay_sl and hay_boro)
+    _tr(ordenes_grupo, "R03", "Composicion del cargue: no mezclar SL_PURO con CON_BORO",
+        {"composiciones_en_cargue": dict(composiciones),
+         "tipos_presentes": sorted(tipos_presentes),
+         "hay_SL_PURO": hay_sl, "hay_CON_BORO": hay_boro},
+        aplica=True, resultado=pasa_r03)
+    if not pasa_r03:
         sl_ords   = [o for o, c in composiciones.items() if c == "SL_PURO"]
         boro_ords = [o for o, c in composiciones.items() if c == "CON_BORO"]
-        _falla_en(
-            frente,
-            f"R03 — Incompatibilidad de composición: el cargue mezcla vidrio Soda Lime "
-            f"(Órdenes: {sl_ords}) con vidrio Borosilicato "
-            f"(Órdenes: {boro_ords}). No pueden coexistir en el mismo cargue.",
+        _falla_grupo(
+            frente, sl_ords + boro_ords,
+            f"R03 — Incompatibilidad de composicion: cargue mezcla Soda Lime "
+            f"({sl_ords}) con Borosilicato ({boro_ords}). No pueden coexistir.",
         )
 
     # R04: Compatibilidad de Nivel AGP
-    niveles_presentes  = {n for n in niveles.values() if n != 0}
+    niveles_presentes    = {n for n in niveles.values() if n != 0}
     exclusivos_en_cargue = niveles_presentes & _NIVELES_EXCLUSIVOS
     mixtos_en_cargue     = niveles_presentes & _NIVELES_MIXTOS
-
-    if len(exclusivos_en_cargue) > 1:
-        _falla_en(
-            frente,
-            f"R04 — Niveles AGP exclusivos incompatibles: el cargue contiene piezas "
-            f"de Niveles {sorted(exclusivos_en_cargue)}. Los niveles 5, 6 y 7 solo pueden "
-            f"convivir consigo mismos (no entre niveles distintos del grupo).",
+    pasa_r04a = len(exclusivos_en_cargue) <= 1
+    pasa_r04b = not (exclusivos_en_cargue and mixtos_en_cargue)
+    _tr(ordenes_grupo, "R04", "Compatibilidad de Niveles AGP en el cargue",
+        {"niveles_por_orden": dict(niveles),
+         "niveles_presentes": sorted(niveles_presentes),
+         "exclusivos_en_cargue": sorted(exclusivos_en_cargue),
+         "mixtos_en_cargue": sorted(mixtos_en_cargue),
+         "niveles_exclusivos": sorted(_NIVELES_EXCLUSIVOS),
+         "niveles_mixtos": sorted(_NIVELES_MIXTOS)},
+        aplica=True, resultado=pasa_r04a and pasa_r04b)
+    if not pasa_r04a:
+        ords_excl = [o for o, n in niveles.items() if n in exclusivos_en_cargue]
+        _falla_grupo(
+            frente, ords_excl,
+            f"R04 — Niveles AGP exclusivos incompatibles: Niveles {sorted(exclusivos_en_cargue)}. "
+            f"Los niveles 5, 6 y 7 solo pueden convivir consigo mismos.",
         )
-
-    if exclusivos_en_cargue and mixtos_en_cargue:
-        _falla_en(
-            frente,
-            f"R04 — Niveles AGP incompatibles: el cargue mezcla niveles exclusivos "
-            f"{sorted(exclusivos_en_cargue)} con niveles mixtos {sorted(mixtos_en_cargue)}. "
+    if not pasa_r04b:
+        ords_impl = [o for o, n in niveles.items()
+                     if n in exclusivos_en_cargue or n in mixtos_en_cargue]
+        _falla_grupo(
+            frente, ords_impl,
+            f"R04 — Niveles AGP incompatibles: mezcla de niveles exclusivos "
+            f"{sorted(exclusivos_en_cargue)} con niveles estandar {sorted(mixtos_en_cargue)}. "
             f"Los niveles 5, 6 y 7 no pueden coexistir con piezas de nivel 2, 3 o 4.",
         )
 
     # R05: Benteler exclusivo
-    if benteler_info and no_benteler:
-        _falla_en(
-            frente,
-            f"R05 — Un cargue Benteler no puede mezclar con piezas de otros clientes. "
-            f"Órdenes Benteler: {list(benteler_info.keys())} | "
-            f"Órdenes de otros clientes: {no_benteler}.",
+    pasa_r05a = not (benteler_info and no_benteler)
+    pasa_r05b = len(set(benteler_info.values())) <= 1
+    _tr(ordenes_grupo, "R05", "Piezas Benteler: exclusividad de cliente y vehiculo",
+        {"ordenes_benteler": list(benteler_info.keys()),
+         "ordenes_no_benteler": no_benteler,
+         "vehiculos_benteler_presentes": sorted(set(benteler_info.values()))},
+        aplica=bool(benteler_info), resultado=pasa_r05a and pasa_r05b)
+    if not pasa_r05a:
+        _falla_grupo(
+            frente, list(benteler_info.keys()) + no_benteler,
+            f"R05 — Cargue Benteler no puede mezclar con otras piezas. "
+            f"Ordenes Benteler: {list(benteler_info.keys())} | "
+            f"Ordenes de otros clientes: {no_benteler}.",
         )
-
-    if len(set(benteler_info.values())) > 1:
+    if not pasa_r05b:
         vehiculos_distintos = sorted(set(benteler_info.values()))
-        _falla_en(
-            frente,
-            f"R05 — Piezas Benteler de distintos vehículos en el mismo cargue. "
-            f"Vehículos detectados: {vehiculos_distintos}. "
-            f"Solo puede haber un vehículo Benteler por cargue.",
+        _falla_grupo(
+            frente, list(benteler_info.keys()),
+            f"R05 — Piezas Benteler de distintos vehiculos en el mismo cargue: "
+            f"{vehiculos_distintos}. Solo puede haber un vehiculo Benteler por cargue.",
         )
 
     return frente
+
 
 
 # ============================================================================
@@ -725,7 +1006,6 @@ def _validar_frente_complejidad(
         )
         return frente
 
-    # Enriquecer cada fila con su info de pieza compleja
     piezas_enriq = []
     for fila in filas:
         orden   = str(fila.get("Orden", "")).strip()
@@ -747,54 +1027,83 @@ def _validar_frente_complejidad(
         info_cx = pe["info_cx"]
 
         if info_cx is None:
-            continue  # Pieza no-compleja → sin restricción especial
+            _tr([orden], "F4", "Pieza compleja: horno/tipo cargue vs tabla Piezas_complejas",
+                {"cod_veh": pe["cod_veh"], "tipo_pieza": pe["tipo_pieza"],
+                 "es_pieza_compleja": False},
+                aplica=False, resultado=True)
+            continue
 
         tipo_cx  = (info_cx.get("cargue") or "Normal").strip()
         op_1     = info_cx.get("op_1")
         op_2     = info_cx.get("op_2")
         hornos_cx = [h for h in [op_1, op_2] if h]
 
-        # Verificar horno permitido para piezas complejas
-        if hornos_cx and horno_codigo not in hornos_cx:
-            _falla_en(
-                frente,
-                f"F4/Horno — Orden {orden} (pieza compleja): el horno '{horno_codigo}' "
-                f"no está entre los hornos permitidos para esta pieza según "
-                f"Piezas_complejas.xlsx: {hornos_cx}.",
+        # Horno permitido para pieza compleja
+        pasa_f4h = not hornos_cx or horno_codigo in hornos_cx
+        _tr([orden], "F4", "Pieza compleja: horno actual vs hornos permitidos en Piezas_complejas",
+            {"cod_veh": pe["cod_veh"], "tipo_pieza": pe["tipo_pieza"],
+             "tipo_cargue_compleja": tipo_cx,
+             "horno_actual": horno_codigo,
+             "hornos_permitidos_compleja": hornos_cx or "cualquiera"},
+            aplica=bool(hornos_cx), resultado=pasa_f4h)
+        if not pasa_f4h:
+            _falla_pieza(
+                frente, orden,
+                f"F4/Horno — (pieza compleja): horno '{horno_codigo}' "
+                f"no esta entre los hornos permitidos segun Piezas_complejas.xlsx: {hornos_cx}.",
             )
 
-        # R14: cargue tipo "Solo" → exactamente 1 posición
-        if tipo_cx == "Solo" and posiciones_total != 1:
-            _falla_en(
-                frente,
-                f"R14 — Orden {orden} (pieza compleja tipo 'Solo'): debe ir en un "
-                f"cargue de exactamente 1 posición, pero este cargue tiene "
-                f"{posiciones_total} posición(es).",
+        # R14: cargue tipo "Solo"
+        pasa_r14 = not (tipo_cx == "Solo") or posiciones_total == 1
+        _tr([orden], "R14", "Pieza compleja 'Solo': posiciones del cargue vs 1 (maximo)",
+            {"tipo_pieza_compleja": tipo_cx,
+             "posiciones_cargue": posiciones_total,
+             "posiciones_requeridas_solo": 1},
+            aplica=tipo_cx == "Solo", resultado=pasa_r14)
+        if not pasa_r14:
+            _falla_pieza(
+                frente, orden,
+                f"R14 — (pieza compleja 'Solo'): debe ir en un "
+                f"cargue de exactamente 1 posicion, pero este cargue tiene {posiciones_total}.",
             )
 
-        # R15: cargue tipo "Molde Lleno / Compañera"
-        if tipo_cx == "Molde Lleno / Compañera" and posiciones_total > 1:
+        # R15: cargue tipo "Molde Lleno / Companera"
+        aplica_r15 = tipo_cx == "Molde Lleno / Companera" and posiciones_total > 1
+        if aplica_r15:
             otras = [p for p in piezas_enriq if p["orden"] != orden]
+            pasa_r15 = False
             for otra in otras:
-                # ¿Es molde lleno?
                 if es_molde_lleno(otra["molde"]):
-                    break  # OK
-                # ¿Es compañera natural (par L/R del mismo CodVeh)?
+                    pasa_r15 = True
+                    break
                 if _es_companera_simple(pe, otra):
-                    break  # OK
-            else:
-                nombres_otras = [p["orden"] for p in otras]
-                _falla_en(
-                    frente,
-                    f"R15 — Orden {orden} (pieza compleja 'Molde Lleno / Compañera'): "
-                    f"la(s) pieza(s) acompañante(s) {nombres_otras} no son un molde lleno "
-                    f"(patrón ^R\\d+) ni la compañera natural válida (par L/R, mismo vehículo).",
+                    pasa_r15 = True
+                    break
+            nombres_otras = [p["orden"] for p in otras]
+            _tr([orden], "R15", "Pieza compleja 'Molde Lleno/Companera': acompa\u00f1ante valido en cargue",
+                {"tipo_pieza_compleja": tipo_cx,
+                 "otras_ordenes": nombres_otras,
+                 "otros_moldes": [p["molde"] for p in otras],
+                 "requiere": "molde_lleno (^R\\d+) o companera_natural (par L/R mismo vehiculo)"},
+                aplica=True, resultado=pasa_r15)
+            if not pasa_r15:
+                _falla_pieza(
+                    frente, orden,
+                    f"R15 — (pieza compleja 'Molde Lleno / Companera'): "
+                    f"la(s) pieza(s) {nombres_otras} no son un molde lleno (^R\\d+) "
+                    f"ni la companera natural valida (par L/R, mismo vehiculo).",
                 )
+        else:
+            _tr([orden], "R15", "Pieza compleja 'Molde Lleno/Companera': acompa\u00f1ante valido en cargue",
+                {"tipo_pieza_compleja": tipo_cx,
+                 "condicion_aplica": "tipo==Molde Lleno/Companera AND posiciones>1",
+                 "posiciones_cargue": posiciones_total},
+                aplica=False, resultado=True)
 
-        # Advertencias informativas del Excel de complejas
         _agregar_advertencias_complejas(frente, pe, df_complejas, orden)
 
     return frente
+
 
 
 def _es_companera_simple(pe_a: dict, pe_b: dict) -> bool:
@@ -879,26 +1188,35 @@ def _validar_frente_herramental(filas: list, ref: dict) -> dict:
         molde_raw = str(fila.get("Molde", "")).strip()
         rep_raw   = str(fila.get("Repeticion", "")).strip()
 
-        # R11a: Repetición inválida
-        if not rep_raw or rep_raw in _REP_INV:
-            _falla_en(
-                frente,
-                f"R11 — Orden {orden}: la repetición '{rep_raw}' no es válida. "
-                f"Repeticiones 0, 00 y 000 están reservadas y no se usan en producción.",
+        # R11a: Repeticion invalida
+        pasa_r11a = bool(rep_raw) and rep_raw not in _REP_INV
+        _tr([orden], "R11", "Repeticion del molde: valor valido (no 0/00/000)",
+            {"molde": molde_raw, "repeticion": rep_raw,
+             "repeticiones_invalidas": sorted(_REP_INV)},
+            aplica=True, resultado=pasa_r11a)
+        if not pasa_r11a:
+            _falla_pieza(
+                frente, orden,
+                f"R11 — la repeticion '{rep_raw}' no es valida. "
+                f"Repeticiones 0, 00 y 000 estan reservadas y no se usan en produccion.",
             )
             continue
 
         if not molde_raw:
             frente["info"].append(
-                f"Orden {orden}: sin campo Molde informado — se omite validación de herramental."
+                f"sin campo Molde informado — se omite validación de herramental."
             )
             continue
 
         molde_datos = _buscar_en_cache(molde_raw, rep_raw, molds_cache)
 
         if molde_datos is None:
+            _tr([orden], "R11", "Estado del herramental en molds_cache",
+                {"molde": molde_raw, "repeticion": rep_raw,
+                 "en_molds_cache": False},
+                aplica=True, resultado=True)  # No bloqueante: se reporta como info
             frente["info"].append(
-                f"Orden {orden}: herramental '{molde_raw}' Rep={rep_raw} "
+                f"herramental '{molde_raw}' Rep={rep_raw} "
                 f"no encontrado en molds_cache.json — no se pudo validar su estado."
             )
             continue
@@ -910,28 +1228,33 @@ def _validar_frente_herramental(filas: list, ref: dict) -> dict:
         restantes = max(0, limite - usos)
         clave     = molde_datos.get("clave", molde_raw)
 
-        # R11b: Estado ALERTA
+        pasa_r11bc = estado != "ALERTA" and not alerta_n
+        _tr([orden], "R11", "Estado del herramental en molds_cache",
+            {"molde": clave, "repeticion": rep_raw,
+             "estado_contador": estado, "alerta_nivel_alto": alerta_n,
+             "usos_actuales": usos, "limite_usos": limite,
+             "restantes": restantes},
+            aplica=True, resultado=pasa_r11bc)
         if estado == "ALERTA":
-            _falla_en(
-                frente,
-                f"R11 — Orden {orden}: el herramental '{clave}' está en estado ALERTA "
-                f"({usos}/{limite} usos). Requiere mantenimiento antes de su próximo uso.",
+            _falla_pieza(
+                frente, orden,
+                f"R11 — el herramental '{clave}' esta en ALERTA "
+                f"({usos}/{limite} usos). Requiere mantenimiento.",
             )
         elif alerta_n:
-            # R11c: Usado con Nivel AGP alto
-            _falla_en(
-                frente,
-                f"R11 — Orden {orden}: el herramental '{clave}' tiene alerta activa por "
-                f"uso con piezas de Nivel AGP ≥ 5. Estado actual: {estado}.",
+            _falla_pieza(
+                frente, orden,
+                f"R11 — el herramental '{clave}' tiene alerta activa por "
+                f"uso con piezas de Nivel AGP >= 5. Estado actual: {estado}.",
             )
         elif estado == "PRECAUCION":
             frente["advertencias"].append(
-                f"Orden {orden}: el herramental '{clave}' está en PRECAUCIÓN "
+                f"el herramental '{clave}' está en PRECAUCIÓN "
                 f"({usos}/{limite} usos — {restantes} uso(s) restante(s) antes del límite).",
             )
         else:
             frente["info"].append(
-                f"Orden {orden}: herramental '{clave}' -> OK "
+                f"herramental '{clave}' -> OK "
                 f"({usos}/{limite} usos, {restantes} restante(s)).",
             )
 
@@ -1015,6 +1338,8 @@ def validar_cargue(filas: list) -> dict:
             info=[],
         )
 
+    _limpiar()   # reset del acumulador de traza para este cargue
+
     print(f"\n{'=' * 60}")
     print(f"VALIDADOR DE CARGUES — {len(filas)} pieza(s) a auditar")
     cargue_unico = filas[0].get("Cargue_Unico", "N/A")
@@ -1025,14 +1350,14 @@ def validar_cargue(filas: list) -> dict:
     horno_codigo = _normalizar_horno(horno_raw)
     print(f"Horno        : '{horno_raw}' -> código corto: '{horno_codigo}'")
 
-    # Verificar que el código es reconocido
-    if horno_codigo not in MAPEO_HORNOS:
+    # Verificar que el codigo es reconocido
+    if horno_codigo not in _CODIGOS_HORNOS_VALIDOS:
         return _build_resultado(
             frentes={k: _frente_vacio() for k in FRENTE_NOMBRES},
             alertas=[
                 f"Horno '{horno_raw}' no reconocido. "
-                f"Hornos válidos: {list(MAPEO_HORNOS.keys())} "
-                f"o sus equivalentes en BD: {list(MAPEO_HORNOS.values())}"
+                f"Nombres BD validos: {sorted(_NOMBRES_BD_HORNOS)} "
+                f"o codigos cortos: {sorted(_CODIGOS_HORNOS_VALIDOS)}"
             ],
             advertencias=[],
             info=[],
@@ -1076,7 +1401,7 @@ def validar_cargue(filas: list) -> dict:
         tipo  = d.get("TipoPieza", "?")
         zfer  = d.get("ZFER", "?")
         comp  = _obtener_composicion(d.get("TIPOS_CONCAT", "")) or "N/D"
-        print(f"   Orden {orden}: Nivel={nivel}, Tipo={tipo}, ZFER={zfer}, Composición={comp}")
+        print(f"   Nivel={nivel}, Tipo={tipo}, ZFER={zfer}, Composición={comp}")
 
     print(f"{'=' * 60}")
 
@@ -1137,4 +1462,5 @@ def validar_cargue(filas: list) -> dict:
             print(f"      [I]  {i}")
     print(f"{'=' * 60}\n")
 
+    resultado["datos_piezas"] = datos_piezas   # expuesto para validacion_logger
     return resultado
