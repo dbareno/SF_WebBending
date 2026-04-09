@@ -8,7 +8,8 @@ import {
     Package,
     Database,
     ClipboardCheck,
-    PieChart
+    PieChart,
+    ShieldCheck
 } from 'lucide-react'
 
 const navigation = [
@@ -20,6 +21,7 @@ const navigation = [
     { name: 'Buffer', href: '/buffer', icon: Package },
     { name: 'Alertas', href: '/alerts', icon: AlertTriangle },
     { name: 'Power BI', href: '/powerbi', icon: PieChart },
+    { name: 'Admin Hornos', href: '/admin-hornos', icon: ShieldCheck },
     { name: 'Configuración', href: '/settings', icon: Settings },
 ]
 

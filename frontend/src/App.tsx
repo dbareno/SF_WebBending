@@ -15,6 +15,7 @@ import { AuthProvider } from './context/AuthContext'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import Login from './pages/Login'
 import OperativeDashboard from './pages/OperativeDashboard'
+import AdminHornos from './pages/AdminHornos'
 
 function App() {
     return (
@@ -39,6 +40,7 @@ function App() {
                     <Route path="buffer" element={<Buffer />} />
                     <Route path="ryr-planta" element={<RyRPlanta />} />
                     <Route path="alerts" element={<Alerts />} />
+                    <Route path="admin-hornos" element={<AdminHornos />} />
                     <Route path="*" element={<Navigate to="/dashboard" replace />} />
                         </Route>
                     </Route>
