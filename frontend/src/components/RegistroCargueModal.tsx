@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
-import { Send, User, AlertTriangle, CheckCircle, Loader2, X, RefreshCw, Scale } from 'lucide-react'
+import { Send, User, AlertTriangle, CheckCircle, Loader2, X, RefreshCw, Scale, ShieldCheck, XCircle } from 'lucide-react'
 import api from '../lib/api'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -71,6 +71,15 @@ interface PiezaFormState {
     repeticion: string
 }
 
+// ─── Tipos de Validación Interactiva ──────────────────────────────────────────
+type ValPhase = 'idle' | 'registering' | 'validating' | 'ok' | 'error' | 'correcting'
+interface ValPieza {
+    orden: string
+    posicion: string
+    validador: number
+    razon_ajuste: string
+}
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function getTOCColorClass(toc?: string) {
@@ -95,7 +104,7 @@ function getTOCColorClass(toc?: string) {
 
 export function RegistroCargueModal({
     cargue,
-    inventarioMoldes,
+    inventarioMoldes: _inventarioMoldes,
     operarios,
     onClose,
     onSuccess,
@@ -126,31 +135,49 @@ export function RegistroCargueModal({
     
     const [loadingSubmit, setLoadingSubmit] = useState(false)
     const [submitError, setSubmitError] = useState<string | null>(null)
-    const [submitSuccess, setSubmitSuccess] = useState<{ cargueUnico: string; masaTotal: number } | null>(null)
 
-    // ── Obtener Masa y Caché de Moldes al Montar ────────────────────────────────────────────────
+    // ── Estado de Validación Interactiva ────────────────────────────────────────
+    const [valPhase, setValPhase] = useState<ValPhase>('idle')
+    const [cargueUnicoActivo, setCargueUnicoActivo] = useState<string | null>(null)
+    const [valPiezas, setValPiezas] = useState<ValPieza[]>([])
+    const [ordenesEdit, setOrdenesEdit] = useState<Record<string, string>>({}) // posicion → nueva orden
+
+    // ── Obtener Masa y Caché de Moldes (fetches independientes al montar) ─────────
     useEffect(() => {
-        const fetchData = async () => {
-            setLoadingMasa(true)
-            setLoadingCache(true)
+        const zfers = Array.from(new Set(piezasList.map(p => p.zfer).filter(Boolean) as string[]))
+
+        // Masa: actualiza la UI en cuanto responde, independiente de moldes
+        setLoadingMasa(true)
+        const fetchMasa = async () => {
             try {
-                const zfers = Array.from(new Set(piezasList.map(p => p.zfer).filter(Boolean) as string[]))
-                const reqMasa = zfers.length > 0 ? api.post('/buffer/smart/calcular-masa', { zfers }) : Promise.resolve({ data: { masa_total: 0 } })
-                const reqMolds = api.get('/buffer/smart/molds-cache')
-                
-                const [resMasa, resMolds] = await Promise.all([reqMasa, reqMolds])
-                
-                setMasaTotal(resMasa.data.masa_total_estimada ?? resMasa.data.masa_total ?? 0)
-                setMoldsCache(resMolds.data)
+                const res = zfers.length > 0
+                    ? await api.post('/buffer/smart/calcular-masa', { zfers })
+                    : { data: { masa_total: 0 } }
+                setMasaTotal(res.data.masa_total_estimada ?? res.data.masa_total ?? 0)
             } catch (err: any) {
-                console.error("Error al obtener masa o caché", err)
-                if (masaTotal === null) setMasaTotal(0) 
+                console.error('Error al calcular masa', err)
+                setMasaTotal(0)
             } finally {
                 setLoadingMasa(false)
+            }
+        }
+
+        // Moldes: actualiza la UI en cuanto responde, independiente de masa
+        setLoadingCache(true)
+        const fetchMolds = async () => {
+            try {
+                const res = await api.get('/buffer/smart/molds-cache')
+                setMoldsCache(res.data)
+            } catch (err: any) {
+                console.error('Error al cargar molds cache', err)
+            } finally {
                 setLoadingCache(false)
             }
         }
-        fetchData()
+
+        // Se lanzan en paralelo; cada uno actualiza su slice de estado al terminar
+        fetchMasa()
+        fetchMolds()
     }, [piezasList])
 
     // ── Validación del Operario ──────────────────────────────────────────────
@@ -171,36 +198,33 @@ export function RegistroCargueModal({
     }, [idOperario, validarOperario])
 
     // ── Validaciones de Formulario ───────────────────────────────────────────
-    const repeticionValida = (pieza: SmartPosicion, repVal: string): boolean => {
+    const repeticionValida = (_pieza: SmartPosicion, repVal: string): boolean => {
         const repNum = parseInt(repVal, 10)
         if (!Number.isInteger(repNum) || repNum < 1) return false
-        
-        // Si no empieza con R (Molde Anillo), validar contra el total inventario
-        if (pieza.molde_curvado && pieza.molde_curvado !== 'N/A' && !pieza.molde_curvado.startsWith('R') && inventarioMoldes) {
-            const inv = inventarioMoldes[pieza.molde_curvado]
-            if (inv && repNum > inv.total) {
-                return false
-            }
-        }
         return true
     }
 
     const operarioValido = nombreOperario !== null
     const todasRepeticionesValidas = piezasList.every(p => repeticionValida(p, piezasForm[p.orden]?.repeticion ?? ''))
-    const puedeEnviar = operarioValido && todasRepeticionesValidas && !loadingSubmit && !loadingMasa
+    const puedeEnviar = operarioValido && todasRepeticionesValidas && !loadingSubmit && !loadingMasa && valPhase === 'idle'
 
-    // ── Envío ─────────────────────────────────────────────────────────────────
-    const handleSubmit = async () => {
+    // ── Helpers de Validación ───────────────────────────────────────────────────
+    const piezasFallidas = valPiezas.filter(p => p.validador === 0)
+
+    // ── Flujo Principal: Validar y Registrar ─────────────────────────────────────
+    const handleValidar = async () => {
         if (!puedeEnviar) return
         setLoadingSubmit(true)
         setSubmitError(null)
+        setValPhase('registering')
 
         try {
+            // PASO 1: Insertar cargue en BD
             const payload = {
-                carro_id:     cargue.carro_id,
-                id_cargue:    cargue.id_cargue,
-                horno:        cargue.horno,
-                id_operario:  idOperario.trim(),
+                carro_id:    cargue.carro_id,
+                id_cargue:   cargue.id_cargue,
+                horno:       cargue.horno,
+                id_operario: idOperario.trim(),
                 piezas: piezasList.map(p => ({
                     ...p,
                     posicion:      p.posicion ?? '',
@@ -209,18 +233,91 @@ export function RegistroCargueModal({
                     repeticion:    parseInt(piezasForm[p.orden].repeticion, 10),
                 })),
             }
+            const { data: regData } = await api.post('/buffer/smart/registrar', payload)
+            const cUnico = regData.cargue_unico
+            setCargueUnicoActivo(cUnico)
 
-            const { data } = await api.post('/buffer/smart/registrar', payload)
-            setSubmitSuccess({ cargueUnico: data.cargue_unico, masaTotal: data.masa_total })
-            
-            // Esperar un momento para mostrar el mensaje de éxito antes de cerrar y remover
-            setTimeout(() => {
-                onSuccess(cargue.carro_id)
-            }, 1500)
-            
+            // PASO 2: Orquestar validación on-demand
+            setValPhase('validating')
+            const { data: valData } = await api.post('/buffer/smart/orquestar', { cargue_unico: cUnico })
+            setValPiezas(valData.piezas ?? [])
+            setValPhase(valData.rego === 1 ? 'ok' : 'error')
         } catch (err: any) {
-            const msg = err?.response?.data?.detail ?? 'Error al registrar el cargue'
-            setSubmitError(msg)
+            setSubmitError(err?.response?.data?.detail ?? 'Error al validar el cargue')
+            setValPhase('idle')
+        } finally {
+            setLoadingSubmit(false)
+        }
+    }
+
+    // ── Confirmar: cargue ya en BD, solo cerrar (marcar h2 si aplica) ────────────
+    const handleConfirmar = async () => {
+        if (cargueUnicoActivo && cargue.horno === '01-HCV002') {
+            try { await api.post('/buffer/smart/cerrar-cargue', { cargue_unico: cargueUnicoActivo }) }
+            catch (e) { console.warn('No se pudo cerrar cargue h2:', e) }
+        }
+        onSuccess(cargue.carro_id)
+    }
+
+    // ── Cancelar: marcar Estado_final=1 y re-armar buffer ────────────────────────
+    const handleNuevoCargue = async () => {
+        if (!cargueUnicoActivo) { onSuccess(cargue.carro_id); return }
+        setLoadingSubmit(true)
+        try {
+            await api.post('/buffer/smart/cancelar-cargue', {
+                carro_id:     cargue.carro_id,
+                id_cargue:    cargue.id_cargue,
+                horno:        cargue.horno,
+                cargue_unico: cargueUnicoActivo,
+                piezas_cargue: piezasList,
+            })
+            onSuccess(cargue.carro_id)
+        } catch (err: any) {
+            setSubmitError(err?.response?.data?.detail ?? 'Error al cancelar el cargue')
+        } finally {
+            setLoadingSubmit(false)
+        }
+    }
+
+    // ── Re-validar tras correcciones ──────────────────────────────────────────────
+    const handleRevalidar = async () => {
+        if (!cargueUnicoActivo) return
+        setLoadingSubmit(true)
+        setSubmitError(null)
+        try {
+            for (const pf of piezasFallidas) {
+                const ordenOriginal = pf.orden
+                const posicion = pf.posicion
+                const ordenNueva = (ordenesEdit[posicion] ?? ordenOriginal).trim()
+                
+                const repVal = piezasForm[ordenOriginal]?.repeticion
+                const repNum = parseInt(repVal, 10)
+                const repeticionNueva = (Number.isInteger(repNum) && repNum > 0) ? repNum : null
+                
+                const piezaListOriginal = piezasList.find(p => p.orden === ordenOriginal && p.posicion === posicion)
+                const repeticionOriginal = piezaListOriginal ? parseInt((piezaListOriginal as any).repeticion, 10) : null
+                
+                const cambioOrden = ordenNueva && ordenNueva !== ordenOriginal
+                const cambioRepeticion = repeticionNueva != null && repeticionOriginal != null && repeticionNueva !== repeticionOriginal
+
+                if (cambioOrden || cambioRepeticion) {
+                    await api.post('/buffer/smart/actualizar-pieza', {
+                        cargue_unico:   cargueUnicoActivo,
+                        posicion,
+                        orden_original: ordenOriginal,
+                        orden_nueva:    ordenNueva || ordenOriginal,
+                        repeticion_nueva: repeticionNueva
+                    })
+                }
+            }
+            setValPhase('validating')
+            const { data: valData } = await api.post('/buffer/smart/orquestar', { cargue_unico: cargueUnicoActivo })
+            setValPiezas(valData.piezas ?? [])
+            setOrdenesEdit({})
+            setValPhase(valData.rego === 1 ? 'ok' : 'error')
+        } catch (err: any) {
+            setSubmitError(err?.response?.data?.detail ?? 'Error al re-validar')
+            setValPhase('correcting')
         } finally {
             setLoadingSubmit(false)
         }
@@ -244,7 +341,7 @@ export function RegistroCargueModal({
                     <button
                         onClick={onClose}
                         className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-full transition"
-                        disabled={!!submitSuccess}
+                        disabled={loadingSubmit}
                     >
                         <X className="w-5 h-5" />
                     </button>
@@ -293,7 +390,7 @@ export function RegistroCargueModal({
                                         placeholder="Ej: 100723"
                                         value={idOperario}
                                         onChange={e => setIdOperario(e.target.value)}
-                                        disabled={!!submitSuccess}
+                                        disabled={valPhase !== 'idle'}
                                         className={`w-48 px-3.5 py-2 text-sm font-semibold rounded-lg border shadow-sm focus:outline-none focus:ring-2 transition
                                             ${operarioError
                                                 ? 'border-red-400 focus:ring-red-300 bg-red-50 text-red-900'
@@ -319,7 +416,14 @@ export function RegistroCargueModal({
 
                             {/* TABLA PIEZAS */}
                             <div className="flex flex-col">
-                                <p className="text-xs font-bold text-gray-500 uppercase mb-2">Órdenes a procesar e ingreso de repeticiones</p>
+                                <div className="flex items-center justify-between mb-2">
+                                    <p className="text-xs font-bold text-gray-500 uppercase">Órdenes a procesar e ingreso de repeticiones</p>
+                                    {loadingCache && (
+                                        <span className="flex items-center gap-1 text-[10px] text-indigo-400 font-medium animate-pulse">
+                                            <Loader2 className="w-3 h-3 animate-spin" /> Cargando datos de herramientas...
+                                        </span>
+                                    )}
+                                </div>
                                 <div className="border border-gray-200 rounded-xl overflow-hidden shadow-sm">
                                     <table className="w-full text-xs text-left">
                                         <thead className="bg-gray-100 border-b border-gray-200">
@@ -339,13 +443,26 @@ export function RegistroCargueModal({
                                                 const repVal = piezasForm[pieza.orden]?.repeticion ?? ''
                                                 const isValida = repeticionValida(pieza, repVal)
                                                 const hasInput = repVal.length > 0
-                                                const maxTotal = (!pieza.molde_curvado?.startsWith('R') && inventarioMoldes && pieza.molde_curvado) 
-                                                                    ? inventarioMoldes[pieza.molde_curvado]?.total : null
+
+                                                const posicion = pieza.posicion ?? pieza.orden
+                                                const valRow = valPiezas.find(v => v.posicion === posicion)
+                                                const tieneFallo = !!valRow && valRow.validador === 0
 
                                                 return (
-                                                    <tr key={pieza.orden} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/50'}>
+                                                    <tr key={pieza.orden} className={`transition-colors ${tieneFallo ? 'bg-red-50' : idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/50'}`}>
                                                         <td className="px-3 py-2.5 font-bold text-indigo-700 text-center">{pieza.posicion}</td>
-                                                        <td className="px-3 py-2.5 font-mono font-bold text-gray-800">{pieza.orden}</td>
+                                                        <td className="px-3 py-2.5 font-mono font-bold text-gray-800">
+                                                            {(valPhase === 'correcting' || valPhase === 'error') && tieneFallo ? (
+                                                                <input
+                                                                    type="text"
+                                                                    value={ordenesEdit[posicion] !== undefined ? ordenesEdit[posicion] : pieza.orden}
+                                                                    onChange={e => setOrdenesEdit(prev => ({ ...prev, [posicion]: e.target.value }))}
+                                                                    className="w-24 px-2 py-1 text-xs border border-indigo-300 rounded focus:ring-2 focus:ring-indigo-400 focus:outline-none"
+                                                                />
+                                                            ) : (
+                                                                pieza.orden
+                                                            )}
+                                                        </td>
                                                         <td className="px-3 py-2.5">
                                                             <span className="bg-indigo-100 text-indigo-800 px-1.5 py-0.5 rounded text-[10px] font-bold border border-indigo-200">{pieza.tipo_pieza_cod}</span>
                                                         </td>
@@ -370,10 +487,9 @@ export function RegistroCargueModal({
                                                                 <input
                                                                     type="number"
                                                                     min={1}
-                                                                    max={maxTotal ?? undefined}
                                                                     placeholder="Nº"
                                                                     value={repVal}
-                                                                    disabled={!!submitSuccess}
+                                                                    disabled={valPhase === 'validating' || valPhase === 'registering'}
                                                                     onChange={e =>
                                                                         setPiezasForm(prev => ({
                                                                             ...prev,
@@ -388,13 +504,8 @@ export function RegistroCargueModal({
                                                                                 : 'border-gray-300 bg-white focus:ring-indigo-300'
                                                                         }`}
                                                                 />
-                                                                {!isValida && hasInput && maxTotal != null && (
-                                                                    <span className="text-[9px] font-bold text-red-600 mt-1 leading-tight">
-                                                                        Max: {maxTotal} (inv. físico)
-                                                                    </span>
-                                                                )}
-                                                                {/* BADGE DE MANTENIMIENTO MOLDES */}
-                                                                {isValida && hasInput && !loadingCache && (() => {
+                                                                {/* BADGE DE MANTENIMIENTO MOLDES - solo en estado idle */}
+                                                                {valPhase === 'idle' && isValida && hasInput && !loadingCache && (() => {
                                                                     const molde = pieza.molde_curvado
                                                                     if (!molde || molde === 'N/A' || molde.startsWith('R')) return null
                                                                     const repNum = parseInt(repVal, 10)
@@ -450,23 +561,49 @@ export function RegistroCargueModal({
                         </div>
                     </div>
                     
-                    {/* MENSAJES ESTADO */}
+                    {/* BANNERS DE ESTADO DE VALIDACIÓN */}
+                    {(valPhase === 'registering' || valPhase === 'validating') && (
+                        <div className="flex items-center gap-3 bg-indigo-50 border border-indigo-200 rounded-xl p-4 text-sm text-indigo-800">
+                            <Loader2 className="w-5 h-5 animate-spin text-indigo-500 flex-shrink-0" />
+                            <span className="font-semibold">
+                                {valPhase === 'registering' ? 'Guardando cargue en base de datos...' : 'Ejecutando validación de reglas...'}
+                            </span>
+                        </div>
+                    )}
+
+                    {valPhase === 'ok' && (
+                        <div className="flex items-center gap-3 bg-green-50 border border-green-300 rounded-xl p-4 text-sm text-green-800">
+                            <ShieldCheck className="w-5 h-5 text-green-600 flex-shrink-0" />
+                            <div>
+                                <p className="font-bold">Validación exitosa — todas las piezas cumplen las reglas</p>
+                                <p className="text-xs mt-0.5 text-green-700">Presione “Confirmar e Ingresar” para finalizar el registro.</p>
+                            </div>
+                        </div>
+                    )}
+
+                    {(valPhase === 'error' || valPhase === 'correcting') && piezasFallidas.length > 0 && (
+                        <div className="bg-red-50 border border-red-200 rounded-xl p-4 space-y-3">
+                            <p className="font-bold text-red-800 flex items-center gap-2 text-sm">
+                                <AlertTriangle className="w-4 h-4" />
+                                {piezasFallidas.length} pieza(s) con restricción detectada
+                                {valPhase === 'correcting' && ' — ingrese la nueva OP para corregir'}
+                            </p>
+                            {piezasFallidas.map(pf => (
+                                <div key={pf.posicion} className="bg-white border border-red-200 rounded-lg p-3 text-xs space-y-2">
+                                    <div>
+                                        <span className="font-bold text-red-700">Pos. {pf.posicion} (OP {pf.orden}):</span>
+                                        <span className="ml-2 text-red-600 font-mono">{pf.razon_ajuste || 'Sin detalle'}</span>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+
+                    {/* MENSAJE ERROR SISTEMA */}
                     {submitError && (
                         <div className="flex items-start gap-2 bg-red-50 border border-red-200 rounded-xl p-4 text-sm text-red-800 shadow-sm">
                             <AlertTriangle className="w-5 h-5 flex-shrink-0 text-red-600" />
                             <div className="font-semibold">{submitError}</div>
-                        </div>
-                    )}
-
-                    {submitSuccess && (
-                        <div className="flex items-start gap-3 bg-green-50 border border-green-200 rounded-xl p-4 text-sm text-green-800 shadow-sm">
-                            <CheckCircle className="w-6 h-6 flex-shrink-0 text-green-600" />
-                            <div>
-                                <p className="font-bold text-base text-green-900">¡Cargue registrado exitosamente!</p>
-                                <p className="text-xs text-green-700 mt-1 font-medium">
-                                    El cargue ha sido registrado (Unique ID: <span className="font-mono font-bold">{submitSuccess.cargueUnico}</span>) y desaparecerá de la lista.
-                                </p>
-                            </div>
                         </div>
                     )}
                 </div>
@@ -475,29 +612,82 @@ export function RegistroCargueModal({
                 <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex items-center justify-end gap-3 z-10">
                     <button
                         onClick={onClose}
-                        disabled={!!submitSuccess}
-                        className="px-5 py-2.5 text-sm font-semibold text-gray-600 hover:text-gray-900 bg-white border border-gray-300 rounded-xl shadow-sm hover:bg-gray-50 transition"
+                        disabled={loadingSubmit}
+                        className="px-5 py-2.5 text-sm font-semibold text-gray-600 hover:text-gray-900 bg-white border border-gray-300 rounded-xl shadow-sm hover:bg-gray-50 transition disabled:opacity-50"
                     >
-                        Cancelar
+                        {valPhase === 'idle' ? 'Cancelar' : 'Cerrar'}
                     </button>
-                    {!submitSuccess && (
-                        <div className="flex items-center gap-3">
+
+                    {/* BOTÓN PRINCIPAL: Validar Cargue (idle) */}
+                    {valPhase === 'idle' && (
+                        <button
+                            onClick={handleValidar}
+                            disabled={!puedeEnviar}
+                            className={`flex items-center justify-center min-w-[170px] gap-2 px-6 py-2.5 text-sm font-bold rounded-xl shadow-sm transition
+                                ${puedeEnviar
+                                    ? 'bg-indigo-600 text-white hover:bg-indigo-700 shadow-indigo-200 hover:shadow-lg'
+                                    : 'bg-gray-200 text-gray-400 cursor-not-allowed border border-gray-300'
+                                }`}
+                        >
+                            <ShieldCheck className="w-4 h-4" /> Validar y Registrar
+                        </button>
+                    )}
+
+                    {/* SPINNER durante registro / validación */}
+                    {(valPhase === 'registering' || valPhase === 'validating') && (
+                        <button disabled className="flex items-center justify-center min-w-[170px] gap-2 px-6 py-2.5 text-sm font-bold rounded-xl bg-indigo-500 text-white opacity-80 cursor-not-allowed">
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            {valPhase === 'registering' ? 'Guardando...' : 'Validando...'}
+                        </button>
+                    )}
+
+                    {/* VALIDACIÓN OK: confirmar e ingresar */}
+                    {valPhase === 'ok' && (
+                        <button
+                            onClick={handleConfirmar}
+                            className="flex items-center justify-center min-w-[170px] gap-2 px-6 py-2.5 text-sm font-bold rounded-xl bg-green-600 text-white hover:bg-green-700 shadow-sm shadow-green-200 hover:shadow-lg transition"
+                        >
+                            <CheckCircle className="w-4 h-4" /> Confirmar e Ingresar
+                        </button>
+                    )}
+
+                    {/* VALIDACIÓN CON ERRORES */}
+                    {valPhase === 'error' && !loadingSubmit && (
+                        <>
                             <button
-                                onClick={handleSubmit}
-                                disabled={!puedeEnviar}
-                                className={`flex items-center justify-center min-w-[160px] gap-2 px-6 py-2.5 text-sm font-bold rounded-xl shadow-sm transition
-                                    ${puedeEnviar
-                                        ? 'bg-indigo-600 text-white hover:bg-indigo-700 shadow-indigo-200 hover:shadow-lg'
-                                        : 'bg-gray-200 text-gray-400 cursor-not-allowed border border-gray-300'
-                                    }`}
+                                onClick={handleNuevoCargue}
+                                className="flex items-center gap-2 px-4 py-2.5 text-sm font-bold rounded-xl border border-orange-300 bg-orange-50 text-orange-700 hover:bg-orange-100 transition"
                             >
-                                {loadingSubmit ? (
-                                    <><RefreshCw className="w-4 h-4 animate-spin" /> Registrando…</>
-                                ) : (
-                                    <><Send className="w-4 h-4" /> Confirmar Registro</>
-                                )}
+                                <XCircle className="w-4 h-4" /> Iniciar Nuevo Cargue
                             </button>
-                        </div>
+                            <button
+                                onClick={() => setValPhase('correcting')}
+                                className="flex items-center gap-2 px-5 py-2.5 text-sm font-bold rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition"
+                            >
+                                <RefreshCw className="w-4 h-4" /> Corregir Piezas
+                            </button>
+                        </>
+                    )}
+
+                    {/* MODO CORRECCIÓN */}
+                    {valPhase === 'correcting' && (
+                        <>
+                            <button
+                                onClick={() => setValPhase('error')}
+                                className="px-4 py-2.5 text-sm font-semibold text-gray-600 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition"
+                            >
+                                Volver
+                            </button>
+                            <button
+                                onClick={handleRevalidar}
+                                disabled={loadingSubmit || Object.values(ordenesEdit).every(v => !v.trim())}
+                                className="flex items-center gap-2 px-6 py-2.5 text-sm font-bold rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                                {loadingSubmit
+                                    ? <><Loader2 className="w-4 h-4 animate-spin" /> Re-validando...</>
+                                    : <><RefreshCw className="w-4 h-4" /> Re-Validar</>}
+                            </button>
+                        </>
                     )}
                 </div>
             </div>

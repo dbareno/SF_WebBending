@@ -160,19 +160,36 @@ _PARES_COMPANERAS_INV: dict = {v: k for k, v in _PARES_COMPANERAS.items()}
 _REF_CACHE: dict = {}
 
 
+def _cargar_molds_cache() -> dict:
+    """
+    Carga molds_cache.json FRESCO en cada llamada (no usa _REF_CACHE).
+    El archivo se actualiza cada vez que se registra un cargue, por lo que
+    no debe cachearse entre validaciones.
+    """
+    try:
+        with open(_MOLDS_CACHE_PATH, "r", encoding="utf-8") as f:
+            molds_list = json.load(f)
+        molds_cache = {item["clave"]: item for item in molds_list}
+        print(f"   [Validador] molds_cache.json: {len(molds_cache)} herramentales cargados")
+        return molds_cache
+    except Exception as e:
+        print(f"   [Validador] [!]  molds_cache.json no disponible: {e}")
+        return {}
+
+
 def _cargar_referencias_estaticas() -> dict:
     """
     Carga (lazy, una vez por proceso) los archivos de referencia estáticos:
-      - Cargues_BD.xlsx   → definiciones de cargue, posiciones, hornos
-      - TablasVista_PrioridadHornos.xlsx → XLS_PZHORNOS, ZFERCOMPLEJOS, TAMANO
+      - Cargues_BD.xlsx   -> definiciones de cargue, posiciones, hornos
+      - TablasVista_PrioridadHornos.xlsx -> XLS_PZHORNOS, ZFERCOMPLEJOS, TAMANO
       - Piezas_complejas.xlsx
-      - molds_cache.json
+    Note: molds_cache.json se carga en cada llamada via _cargar_molds_cache().
     """
     global _REF_CACHE
     if _REF_CACHE:
         return _REF_CACHE
 
-    print("   [Validador] Cargando referencias estáticas...")
+    print("   [Validador] Cargando referencias estaticas...")
 
     try:
         definiciones  = cargar_definiciones_bd()
@@ -191,15 +208,8 @@ def _cargar_referencias_estaticas() -> dict:
     # 3. Piezas complejas
     df_piezas_complejas = cargar_piezas_complejas()
 
-    # 4. Caché de herramentales
-    molds_cache: dict = {}
-    try:
-        with open(_MOLDS_CACHE_PATH, "r", encoding="utf-8") as f:
-            molds_list = json.load(f)
-        molds_cache = {item["clave"]: item for item in molds_list}
-        print(f"   [Validador] molds_cache.json: {len(molds_cache)} herramentales")
-    except Exception as e:
-        print(f"   [Validador] [!]  molds_cache.json no disponible: {e}")
+    # 4. El molds_cache.json se carga dinámicamente (ver _cargar_molds_cache)
+    #    NO se incluye aquí porque se actualiza en cada cargue y debe leerse fresco
 
     _REF_CACHE = {
         "def_por_id":          def_por_id,
@@ -207,7 +217,7 @@ def _cargar_referencias_estaticas() -> dict:
         "xls_zfercomplejos":   xls_zfercomplejos,
         "xls_tamano":          xls_tamano,
         "df_piezas_complejas": df_piezas_complejas,
-        "molds_cache":         molds_cache,
+        "molds_cache":         {},  # se inyecta en cada llamada via _cargar_molds_cache
     }
     return _REF_CACHE
 
@@ -1265,35 +1275,54 @@ def _buscar_en_cache(molde_raw: str, repeticion: str, molds_cache: dict) -> Opti
     """
     Localiza el herramental en el caché probando variantes del nombre.
 
-    El caché usa clave con formato: "{CodNorm} {Version} {Pieza} {Repeticion}"
-    El campo Molde de SF_Cargue_SAP_Hornos puede ser:
-      - "M1234 001 001"  (con prefijo M)
-      - "1234 001 001"   (sin prefijo)
-      - "M1234.001.001"  (con puntos)
-    """
-    # Normalizar: quitar prefijo M y reemplazar puntos por espacios
-    molde_limpio  = re.sub(r'^M\s*', '', molde_raw.strip(), flags=re.IGNORECASE).strip()
-    molde_normal  = molde_limpio.replace(".", " ").strip()
-    rep_str       = str(repeticion).strip()
+    El caché usa clave: "{CodNorm} {Version} {Pieza} {Repeticion}"
+    Ej: "1110 000 000 1"
 
-    # Intento 1: clave exacta construida
-    clave_exacta = f"{molde_normal} {rep_str}"
+    El campo Molde de SF_Cargue_SAP_Hornos puede ser:
+      - "M1234 001 001"             (sin descripción)
+      - "M 1110 00 00 Molde Anillo" (con descripción textual — CASO REAL BD)
+      - "M1234.001.001"             (con puntos)
+    """
+    rep_str = str(repeticion).strip()
+
+    # ── Extraer solo los segmentos numéricos del campo Molde ────────────────
+    # "M 1110 00 00 Molde de Anillo" → ["1110", "00", "00"] → "1110 00 00"
+    nums = re.findall(r'\d+', molde_raw)
+    if not nums:
+        return None
+    molde_nums = " ".join(nums)  # "1110 00 00"
+
+    # ── Intento 1: clave exacta (solo numérica + repetición) ─────────────────
+    clave_exacta = f"{molde_nums} {rep_str}"
     if clave_exacta in molds_cache:
         return molds_cache[clave_exacta]
 
-    # Intento 2: búsqueda por coincidencia de segmentos numéricos y repetición
-    molde_sin_espacios = molde_normal.replace(" ", "")
+    # ── Intento 2: comparar normalizando padding de ceros ─────────────────────
+    # El cache puede tener "000" donde el molde tiene "00", o viceversa.
+    # Convertimos cada segmento a int para quitar zeros extras: "00" → 0 → "0"
+    def _normalizar_nums(num_list: list) -> str:
+        return " ".join(str(int(n)) for n in num_list)
+
+    molde_norm = _normalizar_nums(nums)
+
     for clave, datos in molds_cache.items():
         rep_cache = str(datos.get("repeticion", "")).strip()
         if rep_cache != rep_str:
             continue
-        # Comparar los segmentos del molde ignorando el padding de ceros
-        clave_sin_rep    = " ".join(clave.split()[:-1])  # quitar último token (rep)
-        clave_sin_esp    = clave_sin_rep.replace(" ", "")
-        if molde_sin_espacios == clave_sin_esp:
+        # Quitar el último token (repetición) y normalizar los numéricos de la clave
+        partes_clave = clave.split()[:-1]  # excluye el token de repetición
+        if not partes_clave:
+            continue
+        # Verificar si son todos numéricos (deberían serlo en el cache)
+        nums_clave = [p for p in partes_clave if p.isdigit() or re.match(r'^\d+$', p)]
+        if not nums_clave:
+            continue
+        clave_norm = _normalizar_nums(nums_clave)
+        if molde_norm == clave_norm:
             return datos
 
     return None
+
 
 
 # ============================================================================
@@ -1381,6 +1410,9 @@ def validar_cargue(filas: list) -> dict:
 
     # ── 3. Cargar referencias estáticas (lazy) ────────────────────────────────
     ref = _cargar_referencias_estaticas()
+
+    # ── 3b. Inyectar molds_cache fresco (se actualiza en cada cargue) ─────────
+    ref = {**ref, "molds_cache": _cargar_molds_cache()}
 
     # ── 4. Override de hornos por ZFER ────────────────────────────────────────
     print("   Consultando CAL_App_HornosPorZFER (override de hornos)...")

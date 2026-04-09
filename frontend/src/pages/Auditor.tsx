@@ -337,9 +337,9 @@ export default function Auditor() {
         let report = `*TIEMPOS MUERTOS HORNOS BATCH*\n`
         report += `${semanaStr} - ${hoy}\n\n`
         report += `*Tiempo muerto registrado:*\n`
-        
+
         const hornos = Object.entries(batchDowntimeResult.hornos)
-        for(const [name, data] of hornos) {
+        for (const [name, data] of hornos) {
             if (data && data.success) {
                 const total = data.total_inactive_time_minutes
                 report += `  Horno ${name}: ${total > 0 ? total.toFixed(2) + ' min' : 'sin tiempo muerto registrado'}\n`
@@ -349,10 +349,10 @@ export default function Auditor() {
         }
 
         report += `------------------\n*Pareto Causas:*\n`
-        
+
         let causaTotales: Record<string, number> = {}
         let hasAnyTimes = false
-        for(const [name, data] of hornos) {
+        for (const [name, data] of hornos) {
             if (data && data.success && data.episodios) {
                 data.episodios.forEach((ep: any, index: number) => {
                     if (ep.duration_min > 0) {
@@ -363,10 +363,10 @@ export default function Auditor() {
                 })
             }
         }
-        
+
         if (hasAnyTimes) {
             Object.entries(causaTotales)
-                .sort((a,b) => b[1] - a[1])
+                .sort((a, b) => b[1] - a[1])
                 .forEach(([c, mins]) => {
                     report += `  ${c}: ${mins.toFixed(2)} min\n`
                 })
@@ -376,7 +376,7 @@ export default function Auditor() {
 
         report += `-------------------\n\n*Detalle:*\n\n`
 
-        for(const [name, data] of hornos) {
+        for (const [name, data] of hornos) {
             report += `*Horno ${name}*\n`
             if (!data || !data.success) {
                 report += `  Error al consultar la base de datos.\n\n`
@@ -399,7 +399,7 @@ export default function Auditor() {
         if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(report).then(() => {
                 alert('Reporte copiado al portapapeles')
-            }).catch(err => {
+            }).catch(_err => {
                 copyToClipboardFallback(report)
             })
         } else {
@@ -417,8 +417,8 @@ export default function Auditor() {
         try {
             document.execCommand('copy')
             alert('Reporte copiado al portapapeles')
-        } catch (err) {
-            alert('Error copiando al portapapeles: ' + err)
+        } catch (_err) {
+            alert('Error copiando al portapapeles: ' + _err)
         } finally {
             document.body.removeChild(textarea)
         }
@@ -1028,26 +1028,26 @@ export default function Auditor() {
                                                 legend: { orientation: 'h' as any, y: -0.2 },
                                                 shapes: [
                                                     ...(coolingResult.alertas_curvado && coolingResult.alertas_curvado.length > 0 ? [{
-                                                        type: 'line' as any, x0: 0, x1: 1, xref: 'paper' as any, 
-                                                        y0: coolingResult.alertas_curvado[0].limite_numerico, y1: coolingResult.alertas_curvado[0].limite_numerico, 
+                                                        type: 'line' as any, x0: 0, x1: 1, xref: 'paper' as any,
+                                                        y0: coolingResult.alertas_curvado[0].limite_numerico, y1: coolingResult.alertas_curvado[0].limite_numerico,
                                                         line: { color: 'red', width: 1.5, dash: 'dash' as any }
                                                     }] : []),
                                                     ...(coolingResult.alertas_enf1 && coolingResult.alertas_enf1.length > 0 ? [{
-                                                        type: 'line' as any, x0: 0, x1: 1, xref: 'paper' as any, 
-                                                        y0: coolingResult.alertas_enf1[0].limite_numerico, y1: coolingResult.alertas_enf1[0].limite_numerico, 
+                                                        type: 'line' as any, x0: 0, x1: 1, xref: 'paper' as any,
+                                                        y0: coolingResult.alertas_enf1[0].limite_numerico, y1: coolingResult.alertas_enf1[0].limite_numerico,
                                                         line: { color: 'orange', width: 1.5, dash: 'dash' as any }
                                                     }] : []),
                                                     { type: 'line' as any, x0: 0, x1: 1, xref: 'paper' as any, y0: 450, y1: 450, line: { color: 'gray', width: 1, dash: 'dot' as any } }
                                                 ],
                                                 annotations: [
                                                     ...(coolingResult.alertas_curvado && coolingResult.alertas_curvado.length > 0 ? [{
-                                                        x: 0, xref: 'paper' as any, y: coolingResult.alertas_curvado[0].limite_numerico, 
-                                                        text: `Curvado: ${coolingResult.alertas_curvado[0].temp_limite}`, 
+                                                        x: 0, xref: 'paper' as any, y: coolingResult.alertas_curvado[0].limite_numerico,
+                                                        text: `Curvado: ${coolingResult.alertas_curvado[0].temp_limite}`,
                                                         showarrow: false, font: { color: 'red', size: 10 }
                                                     }] : []),
                                                     ...(coolingResult.alertas_enf1 && coolingResult.alertas_enf1.length > 0 ? [{
-                                                        x: 1, xref: 'paper' as any, y: coolingResult.alertas_enf1[0].limite_numerico, 
-                                                        text: `ENF1: ${coolingResult.alertas_enf1[0].temp_limite}`, 
+                                                        x: 1, xref: 'paper' as any, y: coolingResult.alertas_enf1[0].limite_numerico,
+                                                        text: `ENF1: ${coolingResult.alertas_enf1[0].temp_limite}`,
                                                         showarrow: false, font: { color: 'orange', size: 10 }
                                                     }] : [])
                                                 ]
@@ -2227,11 +2227,10 @@ export default function Auditor() {
                                         {availableSignals.map(signal => (
                                             <label
                                                 key={signal}
-                                                className={`flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer transition-all text-sm ${
-                                                    selectedSignals.includes(signal)
-                                                        ? 'bg-[hsl(var(--color-primary))]/20 border border-[hsl(var(--color-primary))]/40 text-[hsl(var(--color-primary))]'
-                                                        : 'hover:bg-[hsl(var(--color-bg-elevated))] border border-transparent'
-                                                }`}
+                                                className={`flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer transition-all text-sm ${selectedSignals.includes(signal)
+                                                    ? 'bg-[hsl(var(--color-primary))]/20 border border-[hsl(var(--color-primary))]/40 text-[hsl(var(--color-primary))]'
+                                                    : 'hover:bg-[hsl(var(--color-bg-elevated))] border border-transparent'
+                                                    }`}
                                             >
                                                 <input
                                                     type="checkbox"

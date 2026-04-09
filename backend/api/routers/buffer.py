@@ -90,6 +90,28 @@ class HistorialCarguesRequest(BaseModel):
     orden: Optional[str] = None          # número de orden exacto
     vehiculo: Optional[str] = None       # búsqueda parcial en nombre de vehículo
 
+# ── Modelos para Validación Interactiva ────────────────────────────────────────
+
+class OrquestarRequest(BaseModel):
+    cargue_unico: str
+
+class CerrarCargueRequest(BaseModel):
+    cargue_unico: str
+
+class CancelarCargueRequest(BaseModel):
+    carro_id: int
+    id_cargue: int
+    horno: str
+    cargue_unico: str
+    piezas_cargue: List[PiezaContextoRequest]
+
+class ActualizarPiezaRequest(BaseModel):
+    cargue_unico: str
+    posicion: str
+    orden_original: str
+    orden_nueva: str
+    repeticion_nueva: Optional[int] = None
+
 
 # ── Endpoints ──────────────────────────────────────────────────────────────────
 
@@ -610,4 +632,182 @@ async def api_hornos_reconciliacion(
         return service.get_reconciliation(start_date_str=inicio, end_date_str=fin)
     except Exception as e:
         api_logger.error(f"Error en /smart/hornos-reconciliacion: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# ── Flujo Interactivo de Validación ───────────────────────────────────────────
+
+@router.post("/smart/orquestar")
+async def api_orquestar_cargue(body: OrquestarRequest) -> Dict[str, Any]:
+    """
+    Ejecuta orquestar(cargue_unico) de forma síncrona y devuelve el resultado
+    por pieza (Validador, Razon_Ajuste) para que la UI lo muestre.
+    """
+    import pandas as pd
+    from backend.smart_buffer.orquestador_validacion import orquestar
+    from backend.config import db_configs
+    from backend.services.database_service import get_database_service
+
+    try:
+        api_logger.info(f"[Orquestar] iniciando validación para {body.cargue_unico}")
+        res = orquestar(body.cargue_unico)
+        if "error" in res:
+            raise HTTPException(status_code=502, detail=res["error"])
+
+        # Leer resultados por pieza desde BD
+        svc = get_database_service()
+        df = svc.execute_query(
+            f"SELECT Orden, Posicion, Validador, Razon_Ajuste "
+            f"FROM [dbo].[SF_Cargue_SAP_Hornos] "
+            f"WHERE Cargue_Unico = '{body.cargue_unico}'",
+            db_configs.smartfactory,
+        )
+        piezas = []
+        if df is not None and not df.empty:
+            for _, row in df.iterrows():
+                piezas.append({
+                    "orden":        str(row["Orden"]),
+                    "posicion":     str(row["Posicion"]),
+                    "validador":    int(row["Validador"]) if pd.notna(row["Validador"]) else 0,
+                    "razon_ajuste": str(row["Razon_Ajuste"]) if pd.notna(row["Razon_Ajuste"]) else "",
+                })
+        api_logger.info(f"[Orquestar] {body.cargue_unico} → rego={res['rego']}")
+        return {"rego": res["rego"], "piezas": piezas}
+    except HTTPException:
+        raise
+    except Exception as e:
+        api_logger.error(f"Error en /smart/orquestar: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/smart/cerrar-cargue")
+async def api_cerrar_cargue(body: CerrarCargueRequest) -> Dict[str, Any]:
+    """
+    Marca Estado_final=1 para el cargue dado.  
+    Usado para h2 tras confirmar manualmente la validación, impidiendo
+    que el orquestador en background lo reprocese.
+    """
+    import pyodbc, platform
+    from backend.config import db_configs
+
+    try:
+        driver = db_configs.smartfactory.DRIVER
+        if platform.system() != 'Windows' and driver == 'SQL Server':
+            driver = 'ODBC Driver 18 for SQL Server'
+        conn_str = (
+            f"Driver={{{driver}}};"
+            f"Server={db_configs.smartfactory.SERVER};"
+            f"Database={db_configs.smartfactory.DB};"
+            f"UID={db_configs.smartfactory.USER};"
+            f"PWD={db_configs.smartfactory.PASSWORD};"
+            "TrustServerCertificate=yes;"
+        )
+        with pyodbc.connect(conn_str) as conn:
+            conn.execute(
+                "UPDATE [dbo].[SF_Cargue_SAP_Hornos] SET Estado_final = 1 WHERE Cargue_Unico = ?",
+                body.cargue_unico,
+            )
+            conn.commit()
+        api_logger.info(f"[CerrarCargue] Estado_final=1 → {body.cargue_unico}")
+        return {"status": "ok"}
+    except Exception as e:
+        api_logger.error(f"Error en /smart/cerrar-cargue: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/smart/cancelar-cargue")
+async def api_cancelar_cargue(
+    body: CancelarCargueRequest,
+    service: SmartBufferService = Depends(get_smart_buffer_service),
+) -> Dict[str, Any]:
+    """
+    Abandona un cargue fallido: pone Estado_final=1 en BD y re-ejecuta
+    el armador sin esas piezas para que se sugieran nuevas combinaciones.
+    """
+    import pyodbc, platform
+    from backend.config import db_configs
+
+    try:
+        # 1. Marcar como cerrado en BD
+        driver = db_configs.smartfactory.DRIVER
+        if platform.system() != 'Windows' and driver == 'SQL Server':
+            driver = 'ODBC Driver 18 for SQL Server'
+        conn_str = (
+            f"Driver={{{driver}}};"
+            f"Server={db_configs.smartfactory.SERVER};"
+            f"Database={db_configs.smartfactory.DB};"
+            f"UID={db_configs.smartfactory.USER};"
+            f"PWD={db_configs.smartfactory.PASSWORD};"
+            "TrustServerCertificate=yes;"
+        )
+        with pyodbc.connect(conn_str) as conn:
+            conn.execute(
+                "UPDATE [dbo].[SF_Cargue_SAP_Hornos] SET Estado_final = 1 WHERE Cargue_Unico = ?",
+                body.cargue_unico,
+            )
+            conn.commit()
+        api_logger.info(f"[CancelarCargue] Estado_final=1 → {body.cargue_unico}")
+
+        # 2. Rechazar las piezas del cargue (rechazo total) y re-armar
+        result = service.reject(
+            carro_id=body.carro_id,
+            id_cargue=body.id_cargue,
+            horno=body.horno,
+            comentario_general="Cargue cancelado por fallo en validación",
+            categoria_rechazo=None,
+            piezas_cargue=[p.dict() for p in body.piezas_cargue],
+            piezas_rechazadas=[],  # vacío = rechazo total
+        )
+        return result
+    except Exception as e:
+        api_logger.error(f"Error en /smart/cancelar-cargue: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/smart/actualizar-pieza")
+async def api_actualizar_pieza(body: ActualizarPiezaRequest) -> Dict[str, Any]:
+    """
+    Reemplaza la orden de una pieza específica del cargue en BD y
+    resetea sus columnas de validación para la próxima re-orquestación.
+    """
+    import pyodbc, platform
+    from backend.config import db_configs
+
+    try:
+        driver = db_configs.smartfactory.DRIVER
+        if platform.system() != 'Windows' and driver == 'SQL Server':
+            driver = 'ODBC Driver 18 for SQL Server'
+        conn_str = (
+            f"Driver={{{driver}}};"
+            f"Server={db_configs.smartfactory.SERVER};"
+            f"Database={db_configs.smartfactory.DB};"
+            f"UID={db_configs.smartfactory.USER};"
+            f"PWD={db_configs.smartfactory.PASSWORD};"
+            "TrustServerCertificate=yes;"
+        )
+        with pyodbc.connect(conn_str) as conn:
+            conn.execute(
+                """
+                UPDATE [dbo].[SF_Cargue_SAP_Hornos]
+                SET Orden = ?,
+                    Repeticion = COALESCE(?, Repeticion),
+                    Validador = 0,
+                    Resultado_Cargue = 0,
+                    Razon_Ajuste = 'Corregido por operario'
+                WHERE Cargue_Unico = ? AND Posicion = ? AND Orden = ?
+                """,
+                body.orden_nueva,
+                body.repeticion_nueva,
+                body.cargue_unico,
+                body.posicion,
+                body.orden_original,
+            )
+            conn.commit()
+        api_logger.info(
+            f"[ActualizarPieza] {body.cargue_unico} pos={body.posicion}: "
+            f"{body.orden_original} → {body.orden_nueva}"
+        )
+        return {"status": "ok", "posicion": body.posicion, "orden_nueva": body.orden_nueva}
+    except Exception as e:
+        api_logger.error(f"Error en /smart/actualizar-pieza: {e}")
         raise HTTPException(status_code=500, detail=str(e))
