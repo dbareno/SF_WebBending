@@ -114,6 +114,12 @@ app.include_router(ryr.router, prefix=f"{settings.API_PREFIX}/ryr", tags=["RyR P
 from backend.api.routers import production
 app.include_router(production.router, prefix=f"{settings.API_PREFIX}/production", tags=["Production Dashboard"])
 
+from backend.api.routers import auth
+app.include_router(auth.router, prefix=f"{settings.API_PREFIX}/auth", tags=["Authentication and RBAC"])
+
+from backend.api.routers import hornos
+app.include_router(hornos.router, prefix=f"{settings.API_PREFIX}/hornos", tags=["Hornos Control"])
+
 # app.include_router(vision.router, prefix="/api/vision", tags=["Vision System"])
 # app.include_router(analytics.router, prefix="/api/analytics", tags=["Analytics"])
 

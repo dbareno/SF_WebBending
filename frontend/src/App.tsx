@@ -11,13 +11,24 @@ import PowerBI from './pages/PowerBI'
 import Buffer from './pages/Buffer'
 import RyRPlanta from './pages/RyRPlanta'
 import Alerts from './pages/Alerts'
+import { AuthProvider } from './context/AuthContext'
+import { ProtectedRoute } from './components/ProtectedRoute'
+import Login from './pages/Login'
+import OperativeDashboard from './pages/OperativeDashboard'
+import AdminHornos from './pages/AdminHornos'
 
 function App() {
     return (
-        <BrowserRouter>
-            <Routes>
-                <Route path="/" element={<Layout />}>
-                    <Route index element={<Navigate to="/dashboard" replace />} />
+        <AuthProvider>
+            <BrowserRouter>
+                <Routes>
+                    {/* Rutas Públicas */}
+                    <Route path="/login" element={<Login />} />
+
+                    {/* Rutas Privadas: ADMINISTRATIVO */}
+                    <Route element={<ProtectedRoute allowedRole="ADMINISTRATIVO" />}>
+                        <Route path="/" element={<Layout />}>
+                            <Route index element={<Navigate to="/dashboard" replace />} />
                     <Route path="dashboard" element={<Dashboard />} />
                     <Route path="production" element={<Production />} />
                     <Route path="furnace" element={<Furnace />} />
@@ -29,10 +40,21 @@ function App() {
                     <Route path="buffer" element={<Buffer />} />
                     <Route path="ryr-planta" element={<RyRPlanta />} />
                     <Route path="alerts" element={<Alerts />} />
+                    <Route path="admin-hornos" element={<AdminHornos />} />
                     <Route path="*" element={<Navigate to="/dashboard" replace />} />
-                </Route>
-            </Routes>
-        </BrowserRouter>
+                        </Route>
+                    </Route>
+
+                    {/* Rutas Privadas: OPERATIVO */}
+                    <Route element={<ProtectedRoute allowedRole="OPERATIVO" />}>
+                        <Route path="/operativo" element={<OperativeDashboard />} />
+                    </Route>
+                    
+                    {/* Fallback global */}
+                    <Route path="*" element={<Navigate to="/login" replace />} />
+                </Routes>
+            </BrowserRouter>
+        </AuthProvider>
     )
 }
 
