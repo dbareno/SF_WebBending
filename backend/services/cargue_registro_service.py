@@ -163,6 +163,7 @@ def registrar_cargue(
     horno: str,
     id_operario: str,
     piezas: List[Dict],
+    razon_override: Optional[str] = None,
 ) -> Dict:
     """
     Registra un cargue directamente en la base de datos SQL Server (dbo.SF_Cargue_SAP_Hornos).
@@ -205,7 +206,7 @@ def registrar_cargue(
             0, # Cargado_SAP
             fecha_str, # Fecha_cargue_PowerAPP
             None, # Fecha_Cargue_SAP
-            "Web SmartBending", # Razon
+            razon_override or "Web SmartBending", # Razon
             800, # Operacion
             str(pieza.get("posicion", "")),
             horno_largo,

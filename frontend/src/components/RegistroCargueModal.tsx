@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
-import { Send, User, AlertTriangle, CheckCircle, Loader2, X, RefreshCw, Scale, ShieldCheck, XCircle } from 'lucide-react'
+import { Send, User, AlertTriangle, CheckCircle, Loader2, X, RefreshCw, Scale, ShieldCheck, XCircle, Lightbulb } from 'lucide-react'
 import api from '../lib/api'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -72,7 +72,7 @@ interface PiezaFormState {
 }
 
 // ─── Tipos de Validación Interactiva ──────────────────────────────────────────
-type ValPhase = 'idle' | 'registering' | 'validating' | 'ok' | 'error' | 'correcting'
+type ValPhase = 'idle' | 'registering' | 'validating' | 'ok' | 'error' | 'correcting' | 'max_intentos'
 interface ValPieza {
     orden: string
     posicion: string
@@ -138,6 +138,11 @@ export function RegistroCargueModal({
 
     // ── Estado de Validación Interactiva ────────────────────────────────────────
     const [valPhase, setValPhase] = useState<ValPhase>('idle')
+    const [intentosRestantes, setIntentosRestantes] = useState(3)
+    const [sugerencias, setSugerencias] = useState<Record<string, any[]>>({})
+    const [sugerenciasCargando, setSugerenciasCargando] = useState<Record<string, boolean>>({})
+    const [sugerenciasAbierto, setSugerenciasAbierto] = useState<Record<string, boolean>>({})
+
     const [cargueUnicoActivo, setCargueUnicoActivo] = useState<string | null>(null)
     const [valPiezas, setValPiezas] = useState<ValPieza[]>([])
     const [ordenesEdit, setOrdenesEdit] = useState<Record<string, string>>({}) // posicion → nueva orden
@@ -250,7 +255,33 @@ export function RegistroCargueModal({
         }
     }
 
-    // ── Confirmar: cargue ya en BD, solo cerrar (marcar h2 si aplica) ────────────
+    const fetchSugerencias = async (pf: ValPieza, veh_original?: string, tipo_original?: string) => {
+        const p = pf.posicion
+        setSugerenciasAbierto(prev => ({ ...prev, [p]: !prev[p] }))
+        if (sugerenciasAbierto[p] || sugerencias[p]) return
+
+        setSugerenciasCargando(prev => ({ ...prev, [p]: true }))
+        try {
+            const zferRef = piezasList.find(px => String(px.posicion) === String(p))?.zfer || ''
+            const res = await api.post('/buffer/smart/sugerir-ordenes', {
+                horno: cargue?.horno || '',
+                vehiculo: veh_original || '',
+                tipo_pieza_cod: tipo_original || '',
+                zfer_ref: zferRef
+            })
+            setSugerencias(prev => ({ ...prev, [p]: res.data.sugerencias || [] }))
+        } catch (err) {
+            console.error('Error sugerencias', err)
+        } finally {
+            setSugerenciasCargando(prev => ({ ...prev, [p]: false }))
+        }
+    }
+
+    const aplicarSugerencia = (posicion: string, ordenSug: string) => {
+        setOrdenesEdit(prev => ({ ...prev, [posicion]: ordenSug }))
+        setSugerenciasAbierto(prev => ({ ...prev, [posicion]: false }))
+    }
+
     const handleConfirmar = async () => {
         if (cargueUnicoActivo && cargue.horno === '01-HCV002') {
             try { await api.post('/buffer/smart/cerrar-cargue', { cargue_unico: cargueUnicoActivo }) }
@@ -314,7 +345,18 @@ export function RegistroCargueModal({
             const { data: valData } = await api.post('/buffer/smart/orquestar', { cargue_unico: cargueUnicoActivo })
             setValPiezas(valData.piezas ?? [])
             setOrdenesEdit({})
-            setValPhase(valData.rego === 1 ? 'ok' : 'error')
+            
+            if (valData.rego === 1) {
+                setValPhase('ok')
+            } else {
+                if (intentosRestantes <= 1) {
+                    setValPhase('max_intentos')
+                    setIntentosRestantes(0)
+                } else {
+                    setValPhase('error')
+                    setIntentosRestantes(prev => prev - 1)
+                }
+            }
         } catch (err: any) {
             setSubmitError(err?.response?.data?.detail ?? 'Error al re-validar')
             setValPhase('correcting')
@@ -590,20 +632,65 @@ export function RegistroCargueModal({
                             </p>
                             {piezasFallidas.map(pf => (
                                 <div key={pf.posicion} className="bg-white border border-red-200 rounded-lg p-3 text-xs space-y-2">
-                                    <div>
-                                        <span className="font-bold text-red-700">Pos. {pf.posicion} (OP {pf.orden}):</span>
-                                        <span className="ml-2 text-red-600 font-mono">{pf.razon_ajuste || 'Sin detalle'}</span>
+                                    <div className="flex items-center justify-between">
+                                        <div className="flex-1">
+                                            <span className="font-bold text-red-700">Pos. {pf.posicion} (OP {pf.orden}):</span>
+                                            <span className="ml-2 text-red-600 font-mono">{pf.razon_ajuste || 'Sin detalle'}</span>
+                                        </div>
+                                        {valPhase === 'correcting' && (
+                                            <button
+                                                onClick={() => fetchSugerencias(pf, piezasList.find(px=>px.posicion===pf.posicion)?.vehiculo, piezasList.find(px=>px.posicion===pf.posicion)?.tipo_pieza_cod)}
+                                                disabled={sugerenciasCargando[pf.posicion]}
+                                                className="ml-3 flex items-center gap-1.5 px-3 py-1.5 bg-yellow-50 text-yellow-700 hover:bg-yellow-100 border border-yellow-200 rounded-lg font-semibold transition disabled:opacity-50"
+                                            >
+                                                {sugerenciasCargando[pf.posicion] ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Lightbulb className="w-3.5 h-3.5" />}
+                                                Sugerir
+                                            </button>
+                                        )}
                                     </div>
+                                    {valPhase === 'correcting' && sugerenciasAbierto[pf.posicion] && (
+                                        <div className="mt-2 pt-2 border-t border-red-100">
+                                            <p className="font-semibold text-gray-700 mb-2">Órdenes Sugeridas (Score / Vehículo / Molde):</p>
+                                            {sugerencias[pf.posicion]?.length > 0 ? (
+                                                <div className="flex flex-col gap-1.5 max-h-[150px] overflow-y-auto pr-1 custom-scrollbar">
+                                                    {sugerencias[pf.posicion].map((s: any) => (
+                                                        <div key={s.orden} onClick={() => aplicarSugerencia(pf.posicion, s.orden)} className="flex items-center justify-between p-2 hover:bg-indigo-50 border border-gray-100 hover:border-indigo-200 rounded-md cursor-pointer transition">
+                                                            <div className="flex flex-col gap-0.5">
+                                                                <span className="font-bold text-gray-800">OP: {s.orden}</span>
+                                                                <span className="text-[10px] text-gray-500">{s.vehiculo} | {s.tipo_pieza_cod} | Molde: {s.molde_curvado || 'N/A'}</span>
+                                                            </div>
+                                                            <div className="flex items-center gap-2">
+                                                                <span className={`px-1.5 py-0.5 rounded font-bold text-[9px] ${s.color_toc === 'Rojo' || s.color_toc === 'Negro' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-600'}`}>{s.color_toc || 'S/C'}</span>
+                                                                <span className="px-2 py-1 bg-indigo-100 text-indigo-700 rounded-md font-bold text-[10px]">Score {s.prioridad}</span>
+                                                            </div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            ) : (
+                                                <p className="text-gray-500 italic">No hay sugerencias con Molde sano para esta combinación.</p>
+                                            )}
+                                        </div>
+                                    )}
                                 </div>
                             ))}
                         </div>
                     )}
 
                     {/* MENSAJE ERROR SISTEMA */}
-                    {submitError && (
+                    {submitError && valPhase !== 'max_intentos' && (
                         <div className="flex items-start gap-2 bg-red-50 border border-red-200 rounded-xl p-4 text-sm text-red-800 shadow-sm">
                             <AlertTriangle className="w-5 h-5 flex-shrink-0 text-red-600" />
                             <div className="font-semibold">{submitError}</div>
+                        </div>
+                    )}
+
+                    {valPhase === 'max_intentos' && (
+                        <div className="bg-orange-50 border border-orange-300 rounded-xl p-5 text-center space-y-2 shadow-sm">
+                            <AlertTriangle className="w-8 h-8 text-orange-500 mx-auto" />
+                            <h3 className="text-orange-800 font-bold text-lg">Límite de Intentos Alcanzado</h3>
+                            <p className="text-orange-700 text-sm">
+                                Has excedido la cantidad máxima de intentos para este cargue. Las demás piezas de este carro serán retornadas a la cola.
+                            </p>
                         </div>
                     )}
                 </div>
@@ -651,21 +738,23 @@ export function RegistroCargueModal({
                         </button>
                     )}
 
-                    {/* VALIDACIÓN CON ERRORES */}
-                    {valPhase === 'error' && !loadingSubmit && (
+                    {/* VALIDACIÓN CON ERRORES O MAX INTENTOS */}
+                    {(valPhase === 'error' || valPhase === 'max_intentos') && !loadingSubmit && (
                         <>
                             <button
                                 onClick={handleNuevoCargue}
                                 className="flex items-center gap-2 px-4 py-2.5 text-sm font-bold rounded-xl border border-orange-300 bg-orange-50 text-orange-700 hover:bg-orange-100 transition"
                             >
-                                <XCircle className="w-4 h-4" /> Iniciar Nuevo Cargue
+                                <XCircle className="w-4 h-4" /> {valPhase === 'max_intentos' ? 'Forzar Nuevo Cargue' : 'Iniciar Nuevo Cargue'}
                             </button>
-                            <button
-                                onClick={() => setValPhase('correcting')}
-                                className="flex items-center gap-2 px-5 py-2.5 text-sm font-bold rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition"
-                            >
-                                <RefreshCw className="w-4 h-4" /> Corregir Piezas
-                            </button>
+                            {valPhase === 'error' && (
+                                <button
+                                    onClick={() => setValPhase('correcting')}
+                                    className="flex items-center gap-2 px-5 py-2.5 text-sm font-bold rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition"
+                                >
+                                    <RefreshCw className="w-4 h-4" /> Corregir Piezas ({intentosRestantes} restantes)
+                                </button>
+                            )}
                         </>
                     )}
 

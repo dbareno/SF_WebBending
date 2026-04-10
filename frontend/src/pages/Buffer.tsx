@@ -20,6 +20,7 @@ import {
 import api from '../lib/api'
 import { MoldsReviewModal } from '../components/MoldsReviewModal'
 import { RegistroCargueModal } from '../components/RegistroCargueModal'
+import { ManualCargueModal } from '../components/ManualCargueModal'
 import { CarguesTurnoPanel } from '../components/CarguesTurnoPanel'
 
 // Interfaces
@@ -242,6 +243,7 @@ interface SmartBufferTabProps {
     // batch enable
     onSmartResultUpdate: (result: SmartResult) => void
     onOpenMoldsModal: () => void
+    runSmartBufferSilently: () => Promise<void>
 }
 
 function SmartBufferTab({
@@ -269,6 +271,7 @@ function SmartBufferTab({
     setCategoriaRechazo,
     onSmartResultUpdate,
     onOpenMoldsModal,
+    runSmartBufferSilently,
 }: SmartBufferTabProps) {
 
     const [selectedHornos, setSelectedHornos] = useState<string[]>([])
@@ -315,6 +318,7 @@ function SmartBufferTab({
 
     // ── Estado del Modal de Registro de Cargue ─────────────────────────────────
     const [registroSelectedCargue, setRegistroSelectedCargue] = useState<SmartCargue | null>(null)
+    const [showManualModal, setShowManualModal] = useState(false)
 
     const handleRegistrationSuccess = (carroId: number) => {
         setRegistroSelectedCargue(null)
@@ -324,6 +328,14 @@ function SmartBufferTab({
                 cargues: smartResult.cargues.filter((c: any) => c.carro_id !== carroId)
             } as SmartResult)
         }
+        // Lanzar regeneración silenciosa del buffer tras registro exitoso
+        setTimeout(() => runSmartBufferSilently(), 500)
+    }
+
+    const handleManualSuccess = () => {
+        setShowManualModal(false)
+        // Regenerar el buffer en background sin borrar lo visible
+        setTimeout(() => runSmartBufferSilently(), 500)
     }
 
     React.useEffect(() => {
@@ -500,6 +512,15 @@ function SmartBufferTab({
                         >
                             <Wrench className="w-4 h-4" />
                             <span className="text-xs font-semibold">Herramentales M</span>
+                        </button>
+
+                        <button
+                            onClick={() => setShowManualModal(true)}
+                            className="flex items-center gap-2 bg-slate-700 border border-slate-600 text-white px-3 py-1.5 rounded-lg hover:bg-slate-800 transition shadow-sm"
+                            title="Crear un cargue manual"
+                        >
+                            <LayoutList className="w-4 h-4" />
+                            <span className="text-xs font-semibold">Iniciar Cargue Distinto</span>
                         </button>
                         
                         {countdown && (
@@ -1580,6 +1601,14 @@ function SmartBufferTab({
                     onSuccess={handleRegistrationSuccess}
                 />
             )}
+
+            {showManualModal && (
+                <ManualCargueModal
+                    operarios={operarios}
+                    onClose={() => setShowManualModal(false)}
+                    onSuccess={handleManualSuccess}
+                />
+            )}
         </div>
     )
 }
@@ -1876,6 +1905,8 @@ export default function Buffer() {
     const [nextAutoRun, setNextAutoRun] = useState<Date | null>(null)
     const [countdown, setCountdown] = useState('')
     const autoRunRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+    // Ref para siempre tener la versión más reciente de runSmartBufferSilently sin stale closure
+    const silentRunRef = React.useRef<() => void>(() => {})
 
     // Calcula la fecha del próximo HH:20:00
     const getNextScheduledTime = () => {
@@ -1900,10 +1931,7 @@ export default function Buffer() {
 
     // Lanzar programación al montar; limpiar al desmontar
     useEffect(() => {
-        // pequeño delay para esperar que runSmartBuffer esté definido
-        const ref = { fn: () => { } }
-        ref.fn = () => runSmartBuffer()
-        scheduleNext(() => ref.fn())
+        scheduleNext(() => silentRunRef.current())
         return () => { if (autoRunRef.current) clearTimeout(autoRunRef.current) }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
@@ -1924,6 +1952,20 @@ export default function Buffer() {
         const interval = setInterval(tick, 10000)
         return () => clearInterval(interval)
     }, [nextAutoRun])
+
+    const runSmartBufferSilently = async () => {
+        // Regeneración silenciosa: actualiza resultados en fondo sin borrar lo visible ni afectar modales abiertos
+        try {
+            const response = await api.post('/buffer/smart/run', {}, { timeout: 180000 })
+            setSmartResult(response.data)
+            setRejectLog(response.data.log_rechazos || [])
+        } catch (error: any) {
+            const msg = error.response?.data?.detail || error.message || 'Error desconocido'
+            setSmartError(msg)
+        }
+    }
+    // Mantener el ref actualizado con el closure más reciente (evita stale closure en el scheduler)
+    silentRunRef.current = runSmartBufferSilently
 
     const runSmartBuffer = async () => {
         setSmartLoading(true)
@@ -2326,6 +2368,7 @@ export default function Buffer() {
                         setRejectLog(data.log_rechazos || [])
                     }}
                     onOpenMoldsModal={() => setIsMoldsModalOpen(true)}
+                    runSmartBufferSilently={runSmartBufferSilently}
                 />
             )}
 

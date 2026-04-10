@@ -134,8 +134,12 @@ def orquestar(cargue_unico: str) -> dict:
                     SET [Validador] = :validador,
                         [Resultado_Cargue] = :resultado_cargue,
                         [Razon_Ajuste] = :razon_ajuste
-                    WHERE [ID] = :id
                 """
+                if rego == 0:
+                    query_update += ", [Estado_final] = 1\n"
+                
+                query_update += "WHERE [ID] = :id"
+
                 res = conn.execute(sa.text(query_update), params)
                 updated_rows += res.rowcount
     except Exception as e:

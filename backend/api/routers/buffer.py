@@ -9,6 +9,7 @@ from backend.services.molds_service import get_molds_data, refresh_molds_cache, 
 from backend.services import cargue_registro_service
 from backend.services.shifts_service import get_shift_metrics, get_produccion_ultimos_dias
 from backend.services.cargue_registro_service import get_detalle_cargues_turno
+from backend.smart_buffer.sugeridor_piezas import sugerir_piezas
 from backend.utils.logger import api_logger
 
 router = APIRouter(
@@ -111,6 +112,29 @@ class ActualizarPiezaRequest(BaseModel):
     orden_original: str
     orden_nueva: str
     repeticion_nueva: Optional[int] = None
+
+
+class PiezaManualRequest(BaseModel):
+    posicion: str
+    orden: str
+    repeticion: int
+    zfer: Optional[str] = ""
+    molde_curvado: Optional[str] = ""
+    set_area: Optional[float] = 0.0
+
+
+class RegistrarManualRequest(BaseModel):
+    horno: str          # código largo, ej: "01-HCV001"
+    id_cargue: int
+    id_operario: str
+    piezas: List[PiezaManualRequest]
+
+
+class SugerirPiezasRequest(BaseModel):
+    horno: str
+    vehiculo: Optional[str] = None
+    tipo_pieza_cod: Optional[str] = None
+    zfer_ref: Optional[str] = None
 
 
 # ── Endpoints ──────────────────────────────────────────────────────────────────
@@ -643,8 +667,6 @@ async def api_orquestar_cargue(body: OrquestarRequest) -> Dict[str, Any]:
     Ejecuta orquestar(cargue_unico) de forma síncrona y devuelve el resultado
     por pieza (Validador, Razon_Ajuste) para que la UI lo muestre.
     """
-    import pandas as pd
-    from backend.smart_buffer.orquestador_validacion import orquestar
     from backend.config import db_configs
     from backend.services.database_service import get_database_service
 
@@ -793,7 +815,8 @@ async def api_actualizar_pieza(body: ActualizarPiezaRequest) -> Dict[str, Any]:
                     Repeticion = COALESCE(?, Repeticion),
                     Validador = 0,
                     Resultado_Cargue = 0,
-                    Razon_Ajuste = 'Corregido por operario'
+                    Razon_Ajuste = 'Corregido por operario',
+                    Estado_final = 0
                 WHERE Cargue_Unico = ? AND Posicion = ? AND Orden = ?
                 """,
                 body.orden_nueva,
@@ -810,4 +833,114 @@ async def api_actualizar_pieza(body: ActualizarPiezaRequest) -> Dict[str, Any]:
         return {"status": "ok", "posicion": body.posicion, "orden_nueva": body.orden_nueva}
     except Exception as e:
         api_logger.error(f"Error en /smart/actualizar-pieza: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/smart/sugerir-ordenes")
+async def api_sugerir_ordenes(body: SugerirPiezasRequest) -> Dict[str, Any]:
+    """
+    Retorna el Top N de OPs sugeridas para una posición que falló.
+    Evalúa Cola del Buffer, Mismos Criterios de Horno, Score, y Molde en OK/Precaución.
+    """
+    try:
+        sug = sugerir_piezas(
+            horno=body.horno, 
+            tipo_pieza_cod=body.tipo_pieza_cod, 
+            vehiculo=body.vehiculo, 
+            zfer_ref=body.zfer_ref
+        )
+        return {"sugerencias": sug}
+    except Exception as e:
+        api_logger.error(f"Error en /smart/sugerir-ordenes: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# ── Cargue Manual ─────────────────────────────────────────────────────────────
+
+@router.get("/smart/cargue-template")
+async def api_cargue_template(horno: str) -> List[Dict[str, Any]]:
+    """
+    Devuelve los tipos de cargue compatibles con el horno indicado.
+    Horno debe ser el código largo, ej: '01-HCV001'.
+    """
+    from backend.smart_buffer.armador_cargues import cargar_definiciones_bd, MAPEO_HORNOS
+    try:
+        codigo_corto = MAPEO_HORNOS.get(horno)
+        if not codigo_corto:
+            raise HTTPException(status_code=400, detail=f"Horno '{horno}' no reconocido")
+        definiciones = cargar_definiciones_bd()
+        resultado = []
+        for d in definiciones:
+            if codigo_corto in d.hornos_compatibles:
+                resultado.append({
+                    "id_cargue": d.id_cargue,
+                    "nombre": f"Cargue {d.id_cargue}",
+                    "posiciones": sorted(d.posiciones_config.keys()),
+                    "tipos_por_posicion": {
+                        pos: tipos for pos, tipos in d.posiciones_config.items()
+                    },
+                })
+        resultado.sort(key=lambda x: x["id_cargue"])
+        return resultado
+    except HTTPException:
+        raise
+    except Exception as e:
+        api_logger.error(f"Error en /smart/cargue-template: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/smart/buscar-orden")
+async def api_buscar_orden(body: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Dado un número de orden, busca los datos de la pieza en BD.
+    Retorna {'encontrada': False} si no existe.
+    """
+    from backend.services.orden_lookup_service import buscar_datos_orden
+    orden = str(body.get("orden", "")).strip()
+    if not orden:
+        raise HTTPException(status_code=400, detail="El campo 'orden' es requerido")
+    try:
+        resultado = buscar_datos_orden(orden)
+        return resultado
+    except Exception as e:
+        api_logger.error(f"Error en /smart/buscar-orden: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/smart/registrar-manual")
+async def api_registrar_manual(body: RegistrarManualRequest) -> Dict[str, Any]:
+    """
+    Registra un cargue creado manualmente por el operario.
+    Reutiliza exactamente la misma lógica de registrar_cargue() del flujo automático,
+    con Razon = 'Generado por operario' para distinguirlo.
+    """
+    from backend.services import cargue_registro_service
+    try:
+        piezas = [
+            {
+                "orden":        p.orden,
+                "posicion":     p.posicion,
+                "zfer":         p.zfer or "",
+                "molde_curvado": p.molde_curvado or "",
+                "set_area":     p.set_area or 0.0,
+                "repeticion":   p.repeticion,
+            }
+            for p in body.piezas
+        ]
+        resultado = cargue_registro_service.registrar_cargue(
+            carro_id=0,          # no viene de un carro generado automáticamente
+            id_cargue=body.id_cargue,
+            horno=body.horno,
+            id_operario=body.id_operario,
+            piezas=piezas,
+            razon_override="Generado por operario",
+        )
+        api_logger.info(
+            f"[CargueManual] {resultado.get('cargue_unico')} | horno={body.horno} "
+            f"| tipo={body.id_cargue} | operario={body.id_operario} "
+            f"| piezas={len(piezas)}"
+        )
+        return resultado
+    except Exception as e:
+        api_logger.error(f"Error en /smart/registrar-manual: {e}")
         raise HTTPException(status_code=500, detail=str(e))
