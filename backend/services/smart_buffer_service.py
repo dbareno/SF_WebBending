@@ -19,18 +19,54 @@ Archivos de persistencia:
 """
 
 import os
+import re
 from datetime import datetime
 from typing import Optional, Dict, Any, List
 
 import pandas as pd
 
 from backend.smart_buffer.armador_cargues import ejecutar_armado
+from backend.services.pending_cargues_service import get_ordenes_pendientes
+from backend.utils.time_utils import get_colombia_now
 
 # ─── Rutas de archivos ────────────────────────────────────────────────────────
 _MODULE_DIR   = os.path.dirname(os.path.abspath(__file__))
 _XLSX_DB_DIR  = os.path.join(_MODULE_DIR, "..", "smart_buffer", "xlsx_db")
 RECHAZOS_XLSX = os.path.join(_XLSX_DB_DIR, "Rechazos_Buffer.xlsx")
 HIST_XLSX     = os.path.join(_XLSX_DB_DIR, "Historial_Decisiones_Cargues.xlsx")
+
+# ─── Lista de operarios válidos ───────────────────────────────────────────────
+_OPERARIOS_TXT = os.path.join(_XLSX_DB_DIR, "Lista ID_Operario.txt")
+
+
+def cargar_operarios() -> Dict[str, str]:
+    """
+    Parsea Lista ID_Operario.txt con formato custom:
+        {Código: 100723; Nombre: "CASTELLANOS CARDOZO NESTOR FABIAN"};
+    Retorna {id_str: nombre}.
+    """
+    resultado: Dict[str, str] = {}
+    if not os.path.exists(_OPERARIOS_TXT):
+        print(f"⚠️  No se encontró el archivo de operarios: {_OPERARIOS_TXT}")
+        return resultado
+    try:
+        with open(_OPERARIOS_TXT, "r", encoding="utf-8") as f:
+            contenido = f.read()
+        # Captura: {Código: <num>; Nombre: "<nombre>"}
+        patron = re.compile(r'\{[Cc]ódigo:\s*(\d+)\s*;\s*[Nn]ombre:\s*"([^"]+)"\s*\}')
+        for match in patron.finditer(contenido):
+            id_op  = match.group(1).strip()
+            nombre = match.group(2).strip()
+            resultado[id_op] = nombre
+        print(f"ℹ️  Operarios cargados: {len(resultado)}")
+    except Exception as e:
+        print(f"⚠️  Error cargando operarios: {e}")
+    return resultado
+
+
+# Cargado una sola vez al importar el módulo
+OPERARIOS_VALIDOS: Dict[str, str] = cargar_operarios()
+
 
 # ─── Esquemas de columnas ─────────────────────────────────────────────────────
 
@@ -125,9 +161,14 @@ class SmartBufferService:
 
     def run(self) -> Dict[str, Any]:
         """
-        Ejecuta el proceso completo de armado respetando exclusiones actuales.
+        Ejecuta el proceso completo de armado respetando exclusiones actuales
+        y deduplicando órdenes recién registradas (capa local + BD).
         """
-        result = ejecutar_armado(excluded_ordenes=self.excluded_ordenes)
+        pendientes = get_ordenes_pendientes(incluir_db=True)
+        # Combinamos las excluidas manualmente con las recién procesadas
+        exclusiones_totales = self.excluded_ordenes.union(pendientes)
+        
+        result = ejecutar_armado(excluded_ordenes=exclusiones_totales)
         result["log_rechazos"]     = self.rejection_log
         result["piezas_excluidas"] = self._build_excluded_list()
         return result
@@ -146,7 +187,7 @@ class SmartBufferService:
         Registra el rechazo de piezas, actualiza Rechazos_Buffer.xlsx (dinámico)
         y Rechazos_buffer_hist.xlsx (histórico), y re-ejecuta el armado.
         """
-        timestamp = datetime.now()
+        timestamp = get_colombia_now()
         ordenes_rechazadas = {p["orden"] for p in piezas_rechazadas}
         tipo_rechazo = "TOTAL" if not piezas_rechazadas else "PARCIAL"
 
@@ -269,7 +310,7 @@ class SmartBufferService:
         - Registra UN evento HABILITACION masivo en el histórico con todas las órdenes
         - Re-ejecuta el armado una sola vez incluyendo las piezas restauradas
         """
-        ts_ahora = datetime.now()
+        ts_ahora = get_colombia_now()
         meta_mapping: Dict[str, Dict] = {}
 
         for orden in ordenes:
@@ -315,7 +356,7 @@ class SmartBufferService:
         """
         Registra la aceptación total de un cargue propuesto.
         """
-        ts_ahora = datetime.now()
+        ts_ahora = get_colombia_now()
         ordenes = {str(p["orden"]) for p in piezas_cargue if p.get("orden")}
 
         piezas_pos = piezas_cargue

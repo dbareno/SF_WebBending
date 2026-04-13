@@ -104,6 +104,14 @@ app.include_router(spc.router, prefix=f"{settings.API_PREFIX}/spc", tags=["SPC A
 from backend.api.routers import ryr
 app.include_router(ryr.router, prefix=f"{settings.API_PREFIX}/ryr", tags=["RyR Planta"])
 
+from backend.api.routers import production
+app.include_router(production.router, prefix=f"{settings.API_PREFIX}/production", tags=["Production Dashboard"])
+
+from backend.api.routers import auth
+app.include_router(auth.router, prefix=f"{settings.API_PREFIX}/auth", tags=["Authentication and RBAC"])
+
+from backend.api.routers import hornos
+app.include_router(hornos.router, prefix=f"{settings.API_PREFIX}/hornos", tags=["Hornos Control"])
 
 from backend.api.routers import vision
 app.include_router(vision.router, prefix=f"{settings.API_PREFIX}/vision", tags=["Vision System"])

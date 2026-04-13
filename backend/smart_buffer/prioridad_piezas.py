@@ -75,9 +75,9 @@ def obtener_datos_sql() -> pd.DataFrame:
           AND [TIPO_NOTIFI] = 'APROBADO'
     """
     query_cod_vehiculo = """
-        SELECT DISTINCT [Orden], [CodVehiculo]
+        SELECT [Orden], MAX([CodVehiculo]) as CodVehiculo, MAX([FechaRegistro]) as FechaRegistro
         FROM [dbo].[TCAL_CALENDARIO_COLOMBIA_DIRECT]
-        WHERE [CodVehiculo] IS NOT NULL
+        GROUP BY [Orden]
     """
     try:
         df = _exec_sql(query_principal, db_configs.calendario)
@@ -85,13 +85,13 @@ def obtener_datos_sql() -> pd.DataFrame:
         print(f"Error al conectar con SQL Server (Calendario): {e}")
         return None
 
-    # Complementar con CodVehiculo desde la tabla base del calendario
+    # Complementar con CodVehiculo y FechaRegistro desde la tabla base del calendario
     try:
         df_cod = _exec_sql(query_cod_vehiculo, db_configs.calendario)
         if df_cod is not None and not df_cod.empty:
             df_cod["Orden"] = df_cod["Orden"].astype(str).str.strip()
             df["Orden"]     = df["Orden"].astype(str).str.strip()
-            df = df.merge(df_cod[["Orden", "CodVehiculo"]], on="Orden", how="left")
+            df = df.merge(df_cod[["Orden", "CodVehiculo", "FechaRegistro"]], on="Orden", how="left")
             n_ok = df["CodVehiculo"].notna().sum()
             print(f"   ✅ CodVehiculo enriquecido desde tabla base: {n_ok}/{len(df)} filas")
         else:

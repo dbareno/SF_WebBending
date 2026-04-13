@@ -321,6 +321,235 @@ class DowntimeService:
         
         return episodios
 
+    def analyze_batch_downtime(
+        self,
+        horno: str,
+        start_time: str,
+        end_time: str,
+        temp_threshold: float = 2.0,
+        time_threshold_min: float = 500.0,
+        neighbors: int = 5,
+        inactive_temp_threshold: float = 85.0,
+        min_cycle_duration_hours: float = 10.0,
+        cycle_threshold_temp: float = 60.0
+    ) -> Dict[str, Any]:
+        """
+        Analiza tiempos muertos en un horno batch (H10, HS1, HS2, HS3).
+        Implementa lógica original de agrupar inactividad en secuencias consecutivas.
+        """
+        try:
+            df = self.db_service.get_thermal_cycles(horno, start_time, end_time)
+            
+            if df.empty:
+                return {
+                    'success': False,
+                    'error': f'No hay datos en la BD para {horno} entre {start_time} y {end_time}. Verifica el rango de fechas.',
+                    'horno': horno,
+                    'start_time': start_time,
+                    'end_time': end_time
+                }
+            
+            # Utilizar solo la primera tabla registrada
+            primera_tabla = df['tabla'].iloc[0]
+            df_datos = df[df['tabla'] == primera_tabla].copy()
+            df_datos['TIEMPO'] = pd.to_datetime(df_datos['TIEMPO'])
+            df_datos = df_datos.sort_values('TIEMPO').reset_index(drop=True)
+            
+            # Convertir la diferencia de tiempo desde Epoch a segundos de manera robusta
+            df_datos['TIEMPO_NUM'] = (df_datos['TIEMPO'] - pd.Timestamp("1970-01-01")).dt.total_seconds()
+            
+            datos_temp = pd.to_numeric(df_datos['DATO'], errors='coerce').to_numpy(dtype=float)
+            datos_time = df_datos['TIEMPO_NUM'].to_numpy(dtype=float)
+            
+            n = len(df_datos)
+            time_threshold_sec = time_threshold_min * 60.0
+            
+            inactive_points = []
+            
+            for i in range(n):
+                left_start = max(0, i - neighbors)
+                right_end = min(n, i + 1 + neighbors)
+                
+                leftie_temp = datos_temp[left_start:i]
+                rightie_temp = datos_temp[i + 1:right_end]
+                leftie_time = datos_time[left_start:i]
+                rightie_time = datos_time[i + 1:right_end]
+                
+                current_temp = float(datos_temp[i])
+                current_time = float(datos_time[i])
+                
+                if np.isnan(current_temp):
+                    continue
+                
+                temp_similar_left = (len(leftie_temp) == 0) or np.all(np.abs(leftie_temp - current_temp) < temp_threshold)
+                temp_similar_right = (len(rightie_temp) == 0) or np.all(np.abs(rightie_temp - current_temp) < temp_threshold)
+                
+                time_similar_left = (len(leftie_time) == 0) or np.all(np.abs(leftie_time - current_time) < time_threshold_sec)
+                time_similar_right = (len(rightie_time) == 0) or np.all(np.abs(rightie_time - current_time) < time_threshold_sec)
+                
+                if temp_similar_left and temp_similar_right and time_similar_left and time_similar_right:
+                    inactive_points.append(i)
+                    
+            # Puntos por debajo de umbral (según solicitud: incluye cualquier punto < 85)
+            inactive_under_threshold = [
+                i for i in range(n)
+                if float(datos_temp[i]) < inactive_temp_threshold
+            ]
+            
+            total_inactive_min = 0.0
+            daily_times = []
+            
+            episodios = []
+            
+            if inactive_under_threshold:
+                # Agrupar consecutivos
+                idxs = np.array(inactive_under_threshold, dtype=int)
+                splits = np.where(np.diff(idxs) > 1)[0] + 1
+                groups = np.split(idxs, splits)
+                
+                for group in groups:
+                    if group.size == 0:
+                        continue
+                    
+                    duration_sec = 0.0
+                    for j in range(len(group) - 1):
+                        if group[j + 1] == group[j] + 1:
+                            val_next = float(datos_time[group[j + 1]])
+                            val_curr = float(datos_time[group[j]])
+                            duration_sec += (val_next - val_curr)
+                    
+                    # Round duration_min to 2 decimals per episode
+                    duration_min = round(float(duration_sec) / 60.0, 2)
+                    
+                    if duration_min > 1.0:
+                        start_idx = int(group[0])
+                        end_idx = int(group[-1])
+                        
+                        t_val_start = df_datos['TIEMPO'].values[start_idx]
+                        t_val_end = df_datos['TIEMPO'].values[end_idx]
+                        t_start = pd.to_datetime(t_val_start)
+                        t_end = pd.to_datetime(t_val_end)
+                        
+                        temps = pd.to_numeric(df_datos['DATO'].iloc[group], errors='coerce').dropna()
+                        temp_avg = float(temps.mean()) if len(temps) > 0 else 0.0
+                        
+                        episodios.append({
+                            'start': t_start.strftime('%Y-%m-%d %H:%M:%S'),
+                            'end': t_end.strftime('%Y-%m-%d %H:%M:%S'),
+                            'duration_min': duration_min,
+                            'temp_avg': float(f"{temp_avg:.1f}")
+                        })
+                
+                # Segun solicitud: si episodios están cerca <= 60 min, contar como uno solo
+                if episodios:
+                    merged = []
+                    curr = episodios[0].copy()
+                    
+                    for i in range(1, len(episodios)):
+                        nxt = episodios[i]
+                        t_curr_end = pd.to_datetime(curr['end'])
+                        t_nxt_start = pd.to_datetime(nxt['start'])
+                        
+                        gap_min = (t_nxt_start - t_curr_end).total_seconds() / 60.0
+                        
+                        if gap_min <= 60.0:
+                            # Combinar: Inicio del primero, fin del último, suma de duraciones
+                            curr['end'] = nxt['end']
+                            curr['duration_min'] = round(curr['duration_min'] + nxt['duration_min'], 2)
+                            # Para temp_avg podriamos ponderar o dejar el inicial. Dejamos el inicial por simplicidad.
+                        else:
+                            merged.append(curr)
+                            curr = nxt.copy()
+                    
+                    merged.append(curr)
+                    episodios = merged
+                    
+                # Calcular total_inactive_min final de los episodios (ya sea mezclados o no)
+                total_inactive_min = sum(ep['duration_min'] for ep in episodios)
+                
+                # Resumen diario based on merged episodes
+                for ep in episodios:
+                    t_start = pd.to_datetime(ep['start'])
+                    d = t_start.date()
+                    daily_times.append({'Date': str(d), 'Inactive_Duration_Minutes': ep['duration_min']})
+            
+            daily_resumen = []
+            if daily_times:
+                daily_df = pd.DataFrame(daily_times)
+                daily_df = daily_df.groupby('Date')['Inactive_Duration_Minutes'].sum().reset_index()
+                for _, row in daily_df.iterrows():
+                    val_min = float(row['Inactive_Duration_Minutes'])
+                    daily_resumen.append({
+                        'Date': row['Date'],
+                        'Inactive_Duration_Minutes': float(f"{val_min:.2f}")
+                    })
+                    
+            from datetime import timedelta
+            min_cycle_duration = timedelta(hours=float(min_cycle_duration_hours))
+            cycle_count: int = 0
+            in_cycle: bool = False
+            cycle_start = None
+            
+            for _, row in df_datos.iterrows():
+                temp = float(row['DATO']) if pd.notna(row['DATO']) else 0.0
+                t = row['TIEMPO']
+                
+                if not in_cycle and temp >= cycle_threshold_temp:
+                    in_cycle = True
+                    cycle_start = t
+                elif in_cycle and temp <= cycle_threshold_temp:
+                    if cycle_start and (t - cycle_start) >= min_cycle_duration:
+                        cycle_count += 1
+                    in_cycle = False
+                    cycle_start = None
+                    
+            avg_cycle_time = 0.0
+            if cycle_count > 0:
+                avg_cycle_time = float(total_inactive_min) / float(cycle_count)
+                
+            grafico_series = [{
+                'x': df_datos['TIEMPO'].dt.strftime('%Y-%m-%d %H:%M:%S').tolist(),
+                'y': pd.to_numeric(df_datos['DATO'], errors='coerce').fillna(0).tolist(),
+                'type': 'scatter',
+                'mode': 'lines',
+                'name': primera_tabla,
+                'line': {'color': '#3b82f6'}
+            }]
+            
+            if inactive_under_threshold:
+                grafico_series.append({
+                    'x': df_datos['TIEMPO'].iloc[inactive_under_threshold].dt.strftime('%Y-%m-%d %H:%M:%S').tolist(),
+                    'y': pd.to_numeric(df_datos['DATO'].iloc[inactive_under_threshold], errors='coerce').fillna(0).tolist(),
+                    'type': 'scatter',
+                    'mode': 'markers',
+                    'name': 'Inactivo',
+                    'marker': {'color': '#ef4444', 'size': 6}
+                })
+
+            return {
+                'success': True,
+                'horno': horno,
+                'start_time': start_time,
+                'end_time': end_time,
+                'total_inactive_time_minutes': float(f"{float(total_inactive_min):.2f}"),
+                'cycle_count': cycle_count,
+                'average_cycle_time': float(f"{avg_cycle_time:.2f}"),
+                'daily_inactive': daily_resumen,
+                'signal_analyzed': primera_tabla,
+                'episodios': episodios,
+                'grafico_series': grafico_series
+            }
+            
+        except Exception as e:
+            self.logger.error(f"Error en análisis batch (horno {horno}): {str(e)}")
+            return {
+                'success': False,
+                'error': str(e),
+                'horno': horno,
+                'start_time': start_time,
+                'end_time': end_time
+            }
+
 
 # Singleton
 _downtime_service: Optional[DowntimeService] = None

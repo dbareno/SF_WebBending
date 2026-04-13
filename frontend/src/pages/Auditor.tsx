@@ -65,6 +65,14 @@ interface DowntimeResult {
     error?: string
 }
 
+interface BatchDowntimeResult {
+    success: boolean
+    start_time: string
+    end_time: string
+    hornos: Record<string, any>
+    error?: string
+}
+
 interface StalledPiece {
     Orden: string
     tipoPieza: string
@@ -161,6 +169,8 @@ export default function Auditor() {
     const [loading, setLoading] = useState(false)
     const [auditResult, setAuditResult] = useState<AuditResult | null>(null)
     const [downtimeResult, setDowntimeResult] = useState<DowntimeResult | null>(null)
+    const [batchDowntimeResult, setBatchDowntimeResult] = useState<BatchDowntimeResult | null>(null)
+    const [batchCauses, setBatchCauses] = useState<Record<string, Record<number, string>>>({})
     const [coolingResult, setCoolingResult] = useState<CoolingResult | null>(null)
     const [stalledPiecesResult, setStalledPiecesResult] = useState<StalledPiecesResult | null>(null)
     const [expandedSignals, setExpandedSignals] = useState<Record<string, boolean>>({})
@@ -202,6 +212,7 @@ export default function Auditor() {
         setLoading(true)
         setAuditResult(null)
         setDowntimeResult(null)
+        setBatchDowntimeResult(null)
         setCoolingResult(null)
         setStalledPiecesResult(null)
 
@@ -235,8 +246,14 @@ export default function Auditor() {
                     })
                     setCoolingResult(response.data)
                 } else if (auditType === 'downtime') {
-                    const response = await api.post('/furnace/analyze-downtime', payload)
-                    setDowntimeResult(response.data)
+                    if (selectedFurnace === 'BATCH') {
+                        const response = await api.post('/furnace/analyze-batch-downtime', payload)
+                        setBatchDowntimeResult(response.data)
+                        setBatchCauses({})
+                    } else {
+                        const response = await api.post('/furnace/analyze-downtime', payload)
+                        setDowntimeResult(response.data)
+                    }
                 }
             }
 
@@ -310,6 +327,102 @@ export default function Auditor() {
     }
 
 
+
+    const handleCopyBatchReport = () => {
+        if (!batchDowntimeResult) return
+
+        const hoy = new Date(startTime).toLocaleDateString()
+        const semanaStr = 'Semana Actual'
+
+        let report = `*TIEMPOS MUERTOS HORNOS BATCH*\n`
+        report += `${semanaStr} - ${hoy}\n\n`
+        report += `*Tiempo muerto registrado:*\n`
+        
+        const hornos = Object.entries(batchDowntimeResult.hornos)
+        for(const [name, data] of hornos) {
+            if (data && data.success) {
+                const total = data.total_inactive_time_minutes
+                report += `  Horno ${name}: ${total > 0 ? total.toFixed(2) + ' min' : 'sin tiempo muerto registrado'}\n`
+            } else {
+                report += `  Horno ${name}: error al consultar\n`
+            }
+        }
+
+        report += `------------------\n*Pareto Causas:*\n`
+        
+        let causaTotales: Record<string, number> = {}
+        let hasAnyTimes = false
+        for(const [name, data] of hornos) {
+            if (data && data.success && data.episodios) {
+                data.episodios.forEach((ep: any, index: number) => {
+                    if (ep.duration_min > 0) {
+                        const causa = (batchCauses[name] && batchCauses[name][index]) || '(vacio)'
+                        causaTotales[causa] = (causaTotales[causa] || 0) + ep.duration_min
+                        hasAnyTimes = true
+                    }
+                })
+            }
+        }
+        
+        if (hasAnyTimes) {
+            Object.entries(causaTotales)
+                .sort((a,b) => b[1] - a[1])
+                .forEach(([c, mins]) => {
+                    report += `  ${c}: ${mins.toFixed(2)} min\n`
+                })
+        } else {
+            report += `  Sin tiempos muertos registrados en el periodo\n`
+        }
+
+        report += `-------------------\n\n*Detalle:*\n\n`
+
+        for(const [name, data] of hornos) {
+            report += `*Horno ${name}*\n`
+            if (!data || !data.success) {
+                report += `  Error al consultar la base de datos.\n\n`
+                continue
+            }
+            if (!data.episodios || data.episodios.length === 0) {
+                report += `  Episodios con tiempo muerto registrado: 0\n\n`
+            } else {
+                report += `  Episodios con tiempo muerto registrado: ${data.episodios.length}\n`
+                data.episodios.forEach((ep: any, index: number) => {
+                    report += `   Inicio: ${ep.start} - Fin: ${ep.end} | tiempo muerto: ${ep.duration_min.toFixed(2)} min\n`
+                    const causa = (batchCauses[name] && batchCauses[name][index]) || ''
+                    report += `   causa: ${causa}\n`
+                })
+                report += `\n`
+            }
+        }
+
+        // Intenta usar Clipboard API primero (HTTPS/localhost), fallback a método antiguo (HTTP)
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(report).then(() => {
+                alert('Reporte copiado al portapapeles')
+            }).catch(err => {
+                copyToClipboardFallback(report)
+            })
+        } else {
+            copyToClipboardFallback(report)
+        }
+    }
+
+    const copyToClipboardFallback = (text: string) => {
+        const textarea = document.createElement('textarea')
+        textarea.value = text
+        textarea.style.position = 'fixed'
+        textarea.style.opacity = '0'
+        document.body.appendChild(textarea)
+        textarea.select()
+        try {
+            document.execCommand('copy')
+            alert('Reporte copiado al portapapeles')
+        } catch (err) {
+            alert('Error copiando al portapapeles: ' + err)
+        } finally {
+            document.body.removeChild(textarea)
+        }
+    }
 
     const exportToExcel = (data: any[], fileName: string) => {
         const worksheet = XLSX.utils.json_to_sheet(data)
@@ -510,9 +623,18 @@ export default function Auditor() {
                                     className="w-full px-4 py-2 rounded-lg border border-[hsl(var(--color-border))] bg-[hsl(var(--color-bg-secondary))] focus:outline-none focus:ring-2 focus:ring-[hsl(var(--color-primary))]"
                                 >
                                     <option value="">Seleccionar horno...</option>
-                                    {FURNACES.map(f => (
-                                        <option key={f.id} value={f.id}>{f.name}</option>
-                                    ))}
+                                    {auditType === 'downtime' ? (
+                                        <>
+                                            <option value="01-HCV001">Horno 1</option>
+                                            <option value="01-HCV002">Horno 2</option>
+                                            <option value="01-HCV09">Horno 9</option>
+                                            <option value="BATCH">Hornos Batch</option>
+                                        </>
+                                    ) : (
+                                        FURNACES.map(f => (
+                                            <option key={f.id} value={f.id}>{f.name}</option>
+                                        ))
+                                    )}
                                 </select>
                             </div>
 
@@ -905,13 +1027,29 @@ export default function Auditor() {
                                                 showlegend: true,
                                                 legend: { orientation: 'h' as any, y: -0.2 },
                                                 shapes: [
-                                                    { type: 'line' as any, x0: 0, x1: 1, xref: 'paper' as any, y0: 520, y1: 520, line: { color: 'red', width: 1.5, dash: 'dash' as any } },
-                                                    { type: 'line' as any, x0: 0, x1: 1, xref: 'paper' as any, y0: 475, y1: 475, line: { color: 'orange', width: 1.5, dash: 'dash' as any } },
+                                                    ...(coolingResult.alertas_curvado && coolingResult.alertas_curvado.length > 0 ? [{
+                                                        type: 'line' as any, x0: 0, x1: 1, xref: 'paper' as any, 
+                                                        y0: coolingResult.alertas_curvado[0].limite_numerico, y1: coolingResult.alertas_curvado[0].limite_numerico, 
+                                                        line: { color: 'red', width: 1.5, dash: 'dash' as any }
+                                                    }] : []),
+                                                    ...(coolingResult.alertas_enf1 && coolingResult.alertas_enf1.length > 0 ? [{
+                                                        type: 'line' as any, x0: 0, x1: 1, xref: 'paper' as any, 
+                                                        y0: coolingResult.alertas_enf1[0].limite_numerico, y1: coolingResult.alertas_enf1[0].limite_numerico, 
+                                                        line: { color: 'orange', width: 1.5, dash: 'dash' as any }
+                                                    }] : []),
                                                     { type: 'line' as any, x0: 0, x1: 1, xref: 'paper' as any, y0: 450, y1: 450, line: { color: 'gray', width: 1, dash: 'dot' as any } }
                                                 ],
                                                 annotations: [
-                                                    { x: 0, xref: 'paper' as any, y: 520, text: 'Curvado: 520±2°C', showarrow: false, font: { color: 'red', size: 10 } },
-                                                    { x: 1, xref: 'paper' as any, y: 475, text: 'ENF1: 475±5°C', showarrow: false, font: { color: 'orange', size: 10 } }
+                                                    ...(coolingResult.alertas_curvado && coolingResult.alertas_curvado.length > 0 ? [{
+                                                        x: 0, xref: 'paper' as any, y: coolingResult.alertas_curvado[0].limite_numerico, 
+                                                        text: `Curvado: ${coolingResult.alertas_curvado[0].temp_limite}`, 
+                                                        showarrow: false, font: { color: 'red', size: 10 }
+                                                    }] : []),
+                                                    ...(coolingResult.alertas_enf1 && coolingResult.alertas_enf1.length > 0 ? [{
+                                                        x: 1, xref: 'paper' as any, y: coolingResult.alertas_enf1[0].limite_numerico, 
+                                                        text: `ENF1: ${coolingResult.alertas_enf1[0].temp_limite}`, 
+                                                        showarrow: false, font: { color: 'orange', size: 10 }
+                                                    }] : [])
                                                 ]
                                             }}
                                             config={{ responsive: true, displayModeBar: true }}
@@ -966,7 +1104,7 @@ export default function Auditor() {
                             {/* Tabla de Alertas Curvado */}
                             {coolingResult.alertas_curvado && coolingResult.alertas_curvado.length > 0 && (
                                 <div className="card p-6">
-                                    <h2 className="text-xl font-semibold mb-4 text-red-400">🔴 Alertas de Curvado (&lt; 520±2°C)</h2>
+                                    <h2 className="text-xl font-semibold mb-4 text-red-400">🔴 Alertas de Curvado ({coolingResult.alertas_curvado[0]?.temp_limite || 'Límite no definido'})</h2>
                                     <div className="overflow-x-auto">
                                         <table className="w-full text-sm">
                                             <thead>
@@ -995,7 +1133,7 @@ export default function Auditor() {
                             {/* Tabla de Alertas ENF1 */}
                             {coolingResult.alertas_enf1 && coolingResult.alertas_enf1.length > 0 && (
                                 <div className="card p-6">
-                                    <h2 className="text-xl font-semibold mb-4 text-orange-400">🟠 Alertas de Enfriamiento 1 (&gt; 475±5°C)</h2>
+                                    <h2 className="text-xl font-semibold mb-4 text-orange-400">🟠 Alertas de Enfriamiento 1 ({coolingResult.alertas_enf1[0]?.temp_limite || 'Límite no definido'})</h2>
                                     <div className="overflow-x-auto">
                                         <table className="w-full text-sm">
                                             <thead>
@@ -1182,6 +1320,108 @@ export default function Auditor() {
                                 )}
                             </div>
                         ))}
+                    </div>
+                </motion.div>
+            )}
+
+            {/* Resultados Batch Tiempos Muertos */}
+            {auditType === 'downtime' && batchDowntimeResult && (
+                <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="space-y-6"
+                >
+                    <div className="card p-6">
+                        <div className="flex items-center justify-between mb-4">
+                            <h2 className="text-xl font-semibold">Resumen de Tiempos Muertos - Hornos Batch</h2>
+                            <button
+                                onClick={handleCopyBatchReport}
+                                className="btn btn-secondary flex items-center gap-2"
+                            >
+                                <ClipboardCheck className="w-4 h-4" />
+                                Copiar al Portapapeles
+                            </button>
+                        </div>
+                        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                            {Object.entries(batchDowntimeResult.hornos).map(([hornoName, hornoData]: [string, any]) => (
+                                <div key={hornoName} className="bg-[hsl(var(--color-bg-secondary))] border border-[hsl(var(--color-border))] rounded-lg p-6 flex flex-col gap-4">
+                                    <h3 className="font-semibold text-xl border-b border-[hsl(var(--color-border))] pb-2">{hornoName}</h3>
+                                    {hornoData.success ? (
+                                        <>
+                                            <div className="flex gap-6 mb-2">
+                                                <p className="text-sm">
+                                                    <span className="text-[hsl(var(--color-text-muted))]">T. Inactivo: </span>
+                                                    <span className="font-bold text-orange-400 text-lg">{hornoData.total_inactive_time_minutes} min</span>
+                                                </p>
+                                                <p className="text-sm">
+                                                    <span className="text-[hsl(var(--color-text-muted))]">Ciclos: </span>
+                                                    <span className="font-medium text-lg">{hornoData.cycle_count}</span>
+                                                </p>
+                                            </div>
+
+                                            {/* Gráfico */}
+                                            {hornoData.grafico_series && hornoData.grafico_series.length > 0 && (
+                                                <div className="w-full h-64 bg-white rounded-lg p-2 shadow-inner">
+                                                    <Plot
+                                                        data={hornoData.grafico_series}
+                                                        layout={{
+                                                            margin: { t: 10, r: 10, l: 40, b: 30 },
+                                                            xaxis: { title: { text: '' } },
+                                                            yaxis: { title: { text: 'Temp (°C)' } },
+                                                            showlegend: false,
+                                                            hovermode: 'closest'
+                                                        }}
+                                                        config={{ responsive: true, displayModeBar: false }}
+                                                        style={{ width: '100%', height: '100%' }}
+                                                    />
+                                                </div>
+                                            )}
+
+                                            {/* Detalle de Episodios */}
+                                            <div className="mt-2">
+                                                <h4 className="font-medium mb-2 text-sm text-[hsl(var(--color-text-muted))]">Detalle de Episodios:</h4>
+                                                {hornoData.episodios && hornoData.episodios.length > 0 ? (
+                                                    <div className="flex flex-col gap-3">
+                                                        {hornoData.episodios.map((ep: any, idx: number) => (
+                                                            <div key={idx} className="bg-[hsl(var(--color-bg-tertiary))] p-3 rounded text-sm grid grid-cols-2 gap-2">
+                                                                <div className="col-span-2 sm:col-span-1">
+                                                                    <p><span className="text-[hsl(var(--color-text-muted))]">Inicio:</span> {ep.start}</p>
+                                                                    <p><span className="text-[hsl(var(--color-text-muted))]">Fin:</span> {ep.end}</p>
+                                                                </div>
+                                                                <div className="col-span-2 sm:col-span-1 flex flex-col justify-center">
+                                                                    <p className="ml-auto font-bold text-orange-400">{ep.duration_min} min</p>
+                                                                </div>
+                                                                <div className="col-span-2 mt-1">
+                                                                    <input
+                                                                        type="text"
+                                                                        value={(batchCauses[hornoName] && batchCauses[hornoName][idx]) || ''}
+                                                                        onChange={(e) => setBatchCauses(prev => ({
+                                                                            ...prev,
+                                                                            [hornoName]: {
+                                                                                ...(prev[hornoName] || {}),
+                                                                                [idx]: e.target.value
+                                                                            }
+                                                                        }))}
+                                                                        placeholder="Causa (Ej: falta de carga...)"
+                                                                        className="w-full px-2 py-1 text-xs rounded bg-[hsl(var(--color-bg-secondary))] border border-[hsl(var(--color-border))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--color-primary))]"
+                                                                    />
+                                                                </div>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                ) : (
+                                                    <p className="text-xs italic text-[hsl(var(--color-text-muted))]">Sin tiempos muertos registrados</p>
+                                                )}
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <div className="p-4 bg-red-500/10 rounded-lg text-red-500 text-sm">
+                                            <strong>Error:</strong> {hornoData.error || 'Fallo de consulta'}
+                                        </div>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
                     </div>
                 </motion.div>
             )}

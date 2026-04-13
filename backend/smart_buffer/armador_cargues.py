@@ -165,6 +165,11 @@ class Pieza:
         # Disponibilidad de moldes (inventario - en uso) precalculado en la vista SQL
         disp_molde = data.get("Disponibilidad_Molde")
         self.molde_disponible = int(disp_molde) if pd.notna(disp_molde) else 9999
+        
+        # Horas quietas (usado como tie-breaker de prioridad)
+        self.horas_quietas = float(data.get("HorasQuietas", 0.0))
+        if pd.isna(self.horas_quietas):
+            self.horas_quietas = 0.0
 
         # Área del set
         self.set_area = data.get("SetArea", 0.0)
@@ -491,7 +496,7 @@ def cargar_definiciones_bd() -> list:
         cargues_inactivos = set()
         if "Estado_uso" in df_estandar.columns:
             inactivos = df_estandar[
-                df_estandar["Estado_uso"].astype(str).str.upper() == "INACTIVO"
+                df_estandar["Estado_uso"].astype(str).str.contains("INACTIVO", case=False, na=False)
             ]
             cargues_inactivos = set(inactivos["ID_Cargue"].unique())
 
@@ -942,6 +947,10 @@ def score_candidato(pieza: "Pieza", horno: str, cargue: "InstanciaCargue") -> fl
             score += 25
 
     score += pieza.set_area * 30
+    
+    # Desempate por HorasQuietas (Máximo ~100 puntos extra para no desfasar colores muy disparados, pero suficiente para desempatar Area)
+    score += min(pieza.horas_quietas, 1000) * 0.1
+    
     return score
 
 
