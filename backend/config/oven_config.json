@@ -1,0 +1,12 @@
+{
+    "thermal_thresholds": {
+        "min": 580,
+        "max": 620
+    },
+    "inertia": 1.5,
+    "safety_distances": {
+        "min_fall": 1150,
+        "max_fall": 1250
+    },
+    "heartbeat_timeout": 5
+}

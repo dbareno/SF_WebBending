@@ -113,8 +113,8 @@ app.include_router(auth.router, prefix=f"{settings.API_PREFIX}/auth", tags=["Aut
 from backend.api.routers import hornos
 app.include_router(hornos.router, prefix=f"{settings.API_PREFIX}/hornos", tags=["Hornos Control"])
 
-# app.include_router(vision.router, prefix="/api/vision", tags=["Vision System"])
-# app.include_router(analytics.router, prefix="/api/analytics", tags=["Analytics"])
+from backend.api.routers import vision
+app.include_router(vision.router, prefix=f"{settings.API_PREFIX}/vision", tags=["Vision System"])
 
 
 
